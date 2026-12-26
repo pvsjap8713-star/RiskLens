@@ -27,7 +27,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from backend import db
 from backend.serializers import serialize_backtest, serialize_portfolio
-from risklens import config, custom_data, dashboard, dashboard_report
+from risklens import config, custom_data, dashboard, dashboard_report, decision_tools
 from risklens.nse_data import NseUnavailable
 
 app = FastAPI(
@@ -346,6 +346,30 @@ def symbols(q: str = Query(default="", max_length=60), limit: int = Query(defaul
     return {"query": q, "count": len(rows), "symbols": rows}
 
 
+def _load_benchmark_series(version_id: str) -> pd.Series | None:
+    """Return cached NIFTYBEES.NS total-return ETF proxy from Neon Postgres if available."""
+    cached = db.get_cached_custom_assets(version_id, ["NIFTYBEES.NS"]).get("NIFTYBEES.NS")
+    if not cached or not cached.get("series"):
+        return None
+    series = pd.Series(cached["series"], dtype=float)
+    series.index = pd.to_datetime(series.index)
+    return series.sort_index()
+
+
+class CompareRequest(BaseModel):
+    portfolioA: PortfolioRequest
+    portfolioB: PortfolioRequest
+    labelA: str = Field(default="Portfolio A (Active)", max_length=80)
+    labelB: str = Field(default="Portfolio B (Alternative)", max_length=80)
+
+
+class CustomStressRequest(BaseModel):
+    portfolio: PortfolioRequest
+    scenarioName: str = Field(default="Custom stress scenario", max_length=80)
+    classShocks: dict[str, float] = Field(default_factory=dict)
+    tickerShocks: dict[str, float] = Field(default_factory=dict)
+
+
 @app.post("/api/v1/portfolio/analyse")
 def analyse_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
     weights, portfolio_value, amounts, mode = _resolve_portfolio_inputs(req)
@@ -354,7 +378,7 @@ def analyse_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
         version_id = version["version_id"]
         cache_key = _canonical_cache_key(
             version_id,
-            "analyse_v2",
+            "analyse_v3",
             weights,
             portfolio_value,
             {"rf": round(req.riskFreeRate, 6), "cost_bps": round(req.costBps, 4), "m": mode},
@@ -365,6 +389,11 @@ def analyse_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
 
         prices, prepared = _prepare_prices_from_db(version, list(weights.keys()))
         results = _calculate_with_db_classes(prices, weights, portfolio_value)
+        bench_series = (
+            prices["NIFTYBEES.NS"]
+            if "NIFTYBEES.NS" in prices.columns
+            else _load_benchmark_series(version_id)
+        )
         payload = serialize_portfolio(
             results,
             version_id=version_id,
@@ -376,9 +405,73 @@ def analyse_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
             amounts=amounts,
             warnings=list(prepared.warnings),
             prepared=prepared,
+            benchmark_prices=bench_series,
         )
-        db.save_cached_response(cache_key, version_id, "analyse_v2", payload)
+        db.save_cached_response(cache_key, version_id, "analyse_v3", payload)
         return payload
+    except db.DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/portfolio/compare")
+def compare_portfolios_endpoint(req: CompareRequest) -> dict[str, Any]:
+    w_a, pv_a, _, _ = _resolve_portfolio_inputs(req.portfolioA)
+    w_b, _, _, _ = _resolve_portfolio_inputs(req.portfolioB)
+    try:
+        version = db.get_active_version()
+        version_id = version["version_id"]
+        prices_a, _ = _prepare_prices_from_db(version, list(w_a.keys()))
+        prices_b, _ = _prepare_prices_from_db(version, list(w_b.keys()))
+        bench_series = _load_benchmark_series(version_id)
+        all_tickers = sorted(set(w_a) | set(w_b))
+        names = dashboard.display_names(all_tickers)
+        return decision_tools.compare_portfolios(
+            prices_a,
+            w_a,
+            prices_b,
+            w_b,
+            portfolio_value_inr=pv_a,
+            risk_free_rate=req.portfolioA.riskFreeRate,
+            names=names,
+            benchmark_prices=bench_series,
+            label_a=req.labelA,
+            label_b=req.labelB,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except db.DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/portfolio/compare/export")
+def export_comparison_endpoint(req: CompareRequest) -> Response:
+    result = compare_portfolios_endpoint(req)
+    csv_text = decision_tools.comparison_to_csv(result)
+    return Response(
+        content=csv_text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="risklens_comparison_a_vs_b.csv"'},
+    )
+
+
+@app.post("/api/v1/stress/custom")
+def custom_stress_endpoint(req: CustomStressRequest) -> dict[str, Any]:
+    weights, portfolio_value, _, _ = _resolve_portfolio_inputs(req.portfolio)
+    try:
+        info = db.get_symbol_info(list(weights.keys()))
+        names = dashboard.display_names(list(weights.keys()))
+        classes = {tk: info[tk]["asset_class"] if tk in info else "Equity" for tk in weights}
+        return decision_tools.custom_stress_shock(
+            weights,
+            names,
+            classes,
+            portfolio_value,
+            class_shocks=req.classShocks,
+            ticker_shocks=req.tickerShocks,
+            scenario_name=req.scenarioName,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except db.DatabaseUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

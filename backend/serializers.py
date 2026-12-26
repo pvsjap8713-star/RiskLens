@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from risklens import analytics, backtesting, config, dashboard_report, portfolio_report, risk_models, stress_report
+from risklens import analytics, backtesting, config, dashboard_report, decision_tools, portfolio_report, risk_models, stress_report
 from risklens.backtest_report import BacktestAnalysis
 from risklens.custom_data import PreparedData
 from risklens.dashboard import LiveResults
@@ -76,6 +76,7 @@ def _concentration_metrics(risk_rows: list[dict[str, Any]]) -> dict[str, Any]:
         "hhiRisk": clean_scalar(hhi_r),
         "effectiveNRisk": clean_scalar(1.0 / hhi_r if hhi_r > 0 else None),
         "top1Weight": clean_scalar(weights[0] if weights else 0.0),
+        "top3Weight": clean_scalar(sum(weights[:3])),
         "top5Weight": clean_scalar(sum(weights[:5])),
         "top10Weight": clean_scalar(sum(weights[:10])),
         "label": label,
@@ -94,6 +95,7 @@ def serialize_portfolio(
     amounts: dict[str, float] | None = None,
     warnings: list[str] | None = None,
     prepared: PreparedData | None = None,
+    benchmark_prices: pd.Series | None = None,
 ) -> dict[str, Any]:
     names = results.names
     portfolio = results.portfolio
@@ -265,6 +267,13 @@ def serialize_portfolio(
     )
 
     concentration = _concentration_metrics(risk_rows)
+    class_breakdown = decision_tools.asset_class_breakdown(risk_rows)
+    bench = (
+        decision_tools.benchmark_metrics(portfolio.returns["Portfolio"], benchmark_prices)
+        if benchmark_prices is not None
+        else None
+    )
+    takeaways = decision_tools.risk_takeaways(risk_rows, concentration, bench)
     largest_risk = max(risk_rows, key=lambda r: r["shareOfRisk"] or 0.0)
     headline_window, headline_conf = config.VAR_WINDOWS[0], config.CONFIDENCE_LEVELS[0]
     headline_hist = results.next_day("Historical", headline_window, headline_conf)
@@ -320,6 +329,9 @@ def serialize_portfolio(
             for t, w in results.weights.items()
         ],
         "concentration": concentration,
+        "assetClassBreakdown": class_breakdown,
+        "benchmark": bench,
+        "takeaways": takeaways,
         "headline": {
             "annualisedReturn": perf_rows[0]["annualisedReturn"],
             "totalReturn": perf_rows[0]["totalReturn"],

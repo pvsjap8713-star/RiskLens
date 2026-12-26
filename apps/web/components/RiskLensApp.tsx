@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { LayoutDashboard, TrendingUp, ShieldAlert, Zap, CheckCircle2, BookOpen, AlertTriangle, Info } from "lucide-react";
+import { LayoutDashboard, TrendingUp, ShieldAlert, Zap, CheckCircle2, BookOpen, AlertTriangle, Info, GitCompare } from "lucide-react";
 import type { BacktestPayload, DataStatus, PortfolioMode, PortfolioPayload, SymbolEntry, TabId } from "@/lib/types";
 import { fmtInr } from "@/lib/format";
 import { Sidebar } from "./Sidebar";
@@ -9,6 +9,7 @@ import { OverviewTab } from "./OverviewTab";
 import { PerformanceTab } from "./PerformanceTab";
 import { VarEsTab } from "./VarEsTab";
 import { StressTab } from "./StressTab";
+import { CompareTab } from "./CompareTab";
 import { BacktestTab } from "./BacktestTab";
 import { MethodTab } from "./MethodTab";
 
@@ -17,6 +18,7 @@ const TABS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "performance", label: "Performance", icon: TrendingUp },
   { id: "var-es", label: "VaR & ES", icon: ShieldAlert },
   { id: "stress", label: "Stress Tests", icon: Zap },
+  { id: "compare", label: "Compare A vs B", icon: GitCompare },
   { id: "backtest", label: "Backtesting", icon: CheckCircle2 },
   { id: "method", label: "Method & Reports", icon: BookOpen },
 ];
@@ -482,7 +484,27 @@ export function RiskLensApp() {
                 <PerformanceTab data={portfolio} onRefetchWithCost={handleRefetchCost} costLoading={costLoading} />
               )}
               {activeTab === "var-es" && <VarEsTab data={portfolio} />}
-              {activeTab === "stress" && <StressTab data={portfolio} />}
+              {activeTab === "stress" && (
+                <StressTab
+                  data={portfolio}
+                  appliedMode={appliedMode}
+                  appliedWeightsPct={appliedWeights}
+                  appliedAmountsInr={appliedAmounts}
+                  appliedPortfolioValue={appliedPortfolioValue}
+                  appliedRf={appliedRf}
+                />
+              )}
+              {activeTab === "compare" && (
+                <CompareTab
+                  data={portfolio}
+                  status={status}
+                  appliedMode={appliedMode}
+                  appliedWeightsPct={appliedWeights}
+                  appliedAmountsInr={appliedAmounts}
+                  appliedPortfolioValue={appliedPortfolioValue}
+                  appliedRf={appliedRf}
+                />
+              )}
               {activeTab === "backtest" && (
                 <BacktestTab
                   data={portfolio}

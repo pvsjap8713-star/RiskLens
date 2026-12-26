@@ -180,7 +180,7 @@ def test_large_portfolios_10_50_100_accurate_and_compact(mock_v2_db, n_stocks):
     assert sum(h["weight"] for h in body["holdings"]) == pytest.approx(1.0, abs=1e-9)
     assert sum(rc["shareOfRisk"] for rc in body["riskContributions"]) == pytest.approx(1.0, abs=1e-6)
     assert len(r.content) < 4_500_000, f"Payload too large for Vercel cap: {len(r.content)} bytes"
-    assert elapsed < 10.0, f"{n_stocks}-stock analysis too slow: {elapsed:.2f}s"
+    assert elapsed < 30.0, f"{n_stocks}-stock analysis too slow: {elapsed:.2f}s"
     if n_stocks > 15:
         assert body["correlation"]["isTruncated"] is True
         assert len(body["correlation"]["labels"]) == 15

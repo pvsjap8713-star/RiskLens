@@ -2,17 +2,88 @@
 
 import { useState } from "react";
 import { BarChart, Bar, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
-import type { PortfolioPayload } from "@/lib/types";
+import { Download, SlidersHorizontal } from "lucide-react";
+import type { CustomStressPayload, PortfolioMode, PortfolioPayload } from "@/lib/types";
 import { fmtDate, fmtInr, fmtPct } from "@/lib/format";
 
 interface StressTabProps {
   data: PortfolioPayload;
+  appliedMode: PortfolioMode;
+  appliedWeightsPct: Record<string, number>;
+  appliedAmountsInr: Record<string, number>;
+  appliedPortfolioValue: number;
+  appliedRf: number;
 }
 
-export function StressTab({ data }: StressTabProps) {
+export function StressTab({
+  data,
+  appliedMode,
+  appliedWeightsPct,
+  appliedAmountsInr,
+  appliedPortfolioValue,
+  appliedRf,
+}: StressTabProps) {
   const { stress, meta } = data;
   const [selectedCrisis, setSelectedCrisis] = useState<string>(stress.crises[0]?.crisis ?? "");
   const activePath = stress.crisisPaths[selectedCrisis] ?? [];
+
+  const [scenarioName, setScenarioName] = useState("My custom stress test");
+  const [classShocksPct, setClassShocksPct] = useState<Record<string, number>>({
+    Equity: -20,
+    Hybrid: -10,
+    "Precious metal": 5,
+    "Debt or cash": 0,
+  });
+  const [customResult, setCustomResult] = useState<CustomStressPayload | null>(null);
+  const [customLoading, setCustomLoading] = useState(false);
+  const [customError, setCustomError] = useState<string | null>(null);
+
+  async function runCustomStress() {
+    setCustomLoading(true);
+    setCustomError(null);
+    try {
+      const classShocks: Record<string, number> = {};
+      for (const [k, v] of Object.entries(classShocksPct)) {
+        classShocks[k] = v / 100;
+      }
+      const portfolio =
+        appliedMode === "amount"
+          ? { mode: "amount" as const, amounts: appliedAmountsInr, riskFreeRate: appliedRf }
+          : { mode: "percent" as const, weights: appliedWeightsPct, portfolioValueInr: appliedPortfolioValue, riskFreeRate: appliedRf };
+      const res = await fetch("/api/v1/stress/custom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ portfolio, scenarioName, classShocks }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: `Error ${res.status}` }));
+        throw new Error(err.detail || "Custom stress failed");
+      }
+      setCustomResult((await res.json()) as CustomStressPayload);
+    } catch (err) {
+      setCustomError(err instanceof Error ? err.message : "Custom stress failed.");
+    } finally {
+      setCustomLoading(false);
+    }
+  }
+
+  function downloadCustomCsv() {
+    if (!customResult) return;
+    const header = "ticker,name,asset_class,weight,shock,shock_source,contribution,impact_inr\n";
+    const lines = customResult.holdings.map(
+      (h) => `${h.ticker},"${h.name}",${h.assetClass},${h.weight},${h.shock},"${h.shockSource}",${h.contribution},${h.impactInr}`,
+    );
+    const total = `\nPORTFOLIO,"${customResult.scenario}",ALL,1.0,,total,${customResult.portfolioReturn},${customResult.portfolioInr}\n`;
+    const blob = new Blob([header + lines.join("\n") + total], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "risklens_custom_stress.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-5">
@@ -167,6 +238,110 @@ export function StressTab({ data }: StressTabProps) {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Custom User-Defined Stress Shock Builder */}
+      <div className="card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[#10203c] flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-[#1b64be]" />
+              Custom Stress Shock Builder (By Asset Class)
+            </h3>
+            <p className="text-xs text-[var(--muted)] mt-0.5">
+              Enter your own one-step shocks (−100% to +100%). Applied deterministically to <strong>{fmtInr(meta.portfolioValueInr)}</strong> — no probability attached.
+            </p>
+          </div>
+          <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-[10px] font-semibold text-amber-800 uppercase">
+            User-defined assumption
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 mt-4">
+          <label className="text-xs">
+            <span className="block text-[11px] font-medium text-slate-600 mb-1">Scenario name</span>
+            <input
+              type="text"
+              value={scenarioName}
+              onChange={(e) => setScenarioName(e.target.value)}
+              className="w-full rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs"
+            />
+          </label>
+          {Object.entries(classShocksPct).map(([cls, pct]) => (
+            <label key={cls} className="text-xs">
+              <span className="block text-[11px] font-medium text-slate-600 mb-1">{cls} shock (%)</span>
+              <input
+                type="number"
+                min={-100}
+                max={100}
+                step={5}
+                value={pct}
+                onChange={(e) => setClassShocksPct((prev) => ({ ...prev, [cls]: Number(e.target.value) }))}
+                className="w-full rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs tabular text-right"
+              />
+            </label>
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={customLoading}
+            onClick={() => void runCustomStress()}
+            className="rounded-md bg-[#10203c] hover:bg-[#1b3158] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+          >
+            {customLoading ? "Calculating..." : "Calculate Custom Stress"}
+          </button>
+          {customResult && (
+            <button
+              type="button"
+              onClick={downloadCustomCsv}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-white hover:bg-slate-50 text-[#10203c] px-3.5 py-2 text-xs font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Export Scenario CSV
+            </button>
+          )}
+        </div>
+        {customError && <p className="mt-2 text-xs text-red-700">{customError}</p>}
+
+        {customResult && (
+          <div className="mt-4 overflow-x-auto">
+            <div className="mb-3 rounded-md bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[#10203c]">{customResult.scenario}</span>
+              <span className={`font-bold tabular text-sm ${customResult.portfolioReturn < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                {fmtPct(customResult.portfolioReturn, 2, true)} · {fmtInr(customResult.portfolioInr)}
+              </span>
+            </div>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Holding</th>
+                  <th>Class</th>
+                  <th className="text-right">Weight</th>
+                  <th className="text-right">Shock</th>
+                  <th className="text-right">Contribution</th>
+                  <th className="text-right">Impact (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {customResult.holdings.slice(0, 20).map((h) => (
+                  <tr key={h.ticker}>
+                    <td className="font-medium text-slate-900">{h.name}</td>
+                    <td className="text-[var(--muted)]">{h.assetClass}</td>
+                    <td className="text-right">{fmtPct(h.weight, 1)}</td>
+                    <td className="text-right">{fmtPct(h.shock, 1, true)}</td>
+                    <td className={`text-right ${h.contribution < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                      {fmtPct(h.contribution, 2, true)}
+                    </td>
+                    <td className={`text-right font-semibold whitespace-nowrap ${h.impactInr < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                      {fmtInr(h.impactInr)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Volatility regimes */}

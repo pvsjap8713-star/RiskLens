@@ -34,7 +34,7 @@ function corrColor(val: number): string {
 }
 
 export function PerformanceTab({ data, onRefetchWithCost, costLoading }: PerformanceTabProps) {
-  const { performance, riskContributions, correlation, wealthSeries, holdings, buyAndHoldSummary, meta, headline } = data;
+  const { performance, riskContributions, correlation, wealthSeries, holdings, buyAndHoldSummary, meta, headline, benchmark, assetClassBreakdown, takeaways } = data;
   const [costBps, setCostBps] = useState(meta.costBps);
   const [perfQuery, setPerfQuery] = useState("");
   const series = wealthSeries.filter((_, i) => i % 4 === 0 || i === wealthSeries.length - 1);
@@ -80,6 +80,101 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
           <div className="text-[11px] text-[var(--muted)] mt-1">Annualised return / |maximum drawdown|</div>
         </div>
       </div>
+
+      {/* Risk-vs-Capital Takeaways */}
+      {takeaways && takeaways.length > 0 && (
+        <div className="card p-4 bg-blue-50/60 border-blue-200/80">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-[#10203c] mb-1.5">
+            Key Risk &amp; Concentration Takeaways
+          </h3>
+          <ul className="space-y-1 text-xs text-slate-800 list-disc pl-4 leading-relaxed">
+            {takeaways.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Benchmark Comparison (NIFTYBEES ETF proxy) & Asset-Class Concentration */}
+      {(benchmark || (assetClassBreakdown && assetClassBreakdown.length > 0)) && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          {benchmark && (
+            <div className="card p-5 xl:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#10203c]">Benchmark Comparison — {benchmark.label}</h3>
+                  <p className="text-[11px] text-[var(--muted)] mt-0.5">{benchmark.disclaimer}</p>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                  {benchmark.matchedDays.toLocaleString("en-IN")} matched days
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
+                <div className="rounded-lg bg-slate-50 p-3 border border-slate-100">
+                  <div className="text-[10px] uppercase text-[var(--muted)]">Beta</div>
+                  <div className="text-lg font-bold text-[#10203c] tabular">{fmtRatio(benchmark.beta)}</div>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-3 border border-slate-100">
+                  <div className="text-[10px] uppercase text-[var(--muted)]">Tracking error</div>
+                  <div className="text-lg font-bold text-[#10203c] tabular">{fmtPct(benchmark.trackingError, 1)}</div>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-3 border border-slate-100">
+                  <div className="text-[10px] uppercase text-[var(--muted)]">Excess return</div>
+                  <div className={`text-lg font-bold tabular ${(benchmark.activeReturnAnn ?? 0) >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                    {fmtPct(benchmark.activeReturnAnn, 1, true)}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-50 p-3 border border-slate-100">
+                  <div className="text-[10px] uppercase text-[var(--muted)]">Info ratio</div>
+                  <div className="text-lg font-bold text-[#10203c] tabular">{fmtRatio(benchmark.informationRatio)}</div>
+                </div>
+              </div>
+              <div className="h-[220px] mt-3">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={benchmark.series} margin={{ top: 6, right: 10, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e8edf4" />
+                    <XAxis dataKey="date" tickFormatter={shortDateAxis} minTickGap={42} tick={{ fontSize: 10.5, fill: "#5a6b84" }} />
+                    <YAxis tick={{ fontSize: 10.5, fill: "#5a6b84" }} width={46} />
+                    <Tooltip labelFormatter={(l) => fmtDate(String(l))} formatter={(v: number) => `INR ${v.toFixed(1)}`} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke="#10203c" strokeWidth={2.2} dot={false} />
+                    <Line type="monotone" dataKey="benchmark" name="NIFTYBEES proxy" stroke="#1b64be" strokeWidth={1.8} strokeDasharray="5 3" dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+
+          {assetClassBreakdown && assetClassBreakdown.length > 0 && (
+            <div className={`card p-5 overflow-x-auto ${benchmark ? "xl:col-span-5" : "xl:col-span-12"}`}>
+              <h3 className="text-sm font-semibold text-[#10203c]">Asset-Class Concentration</h3>
+              <p className="text-[11px] text-[var(--muted)] mt-0.5">
+                Top-3 holdings: <strong>{fmtPct(data.concentration.top3Weight, 1)}</strong> · Grouped by verified NSE class (no estimated sectors)
+              </p>
+              <table className="data-table mt-3">
+                <thead>
+                  <tr>
+                    <th>Asset class</th>
+                    <th className="text-right">Count</th>
+                    <th className="text-right">Weight</th>
+                    <th className="text-right">Risk share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {assetClassBreakdown.map((row) => (
+                    <tr key={row.assetClass}>
+                      <td className="font-medium text-slate-900">{row.assetClass}</td>
+                      <td className="text-right">{row.count}</td>
+                      <td className="text-right">{fmtPct(row.weight, 1)}</td>
+                      <td className="text-right font-semibold">{fmtPct(row.shareOfRisk, 1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Growth of INR 100 */}
       <div className="card p-5">

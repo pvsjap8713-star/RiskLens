@@ -45,9 +45,102 @@ export interface ConcentrationMetrics {
   hhiRisk: number;
   effectiveNRisk: number | null;
   top1Weight: number;
+  top3Weight: number;
   top5Weight: number;
   top10Weight: number;
   label: "Diversified" | "Moderate" | "Concentrated";
+}
+
+export interface AssetClassRow {
+  assetClass: string;
+  count: number;
+  weight: number;
+  amountInr: number;
+  shareOfRisk: number;
+}
+
+export interface BenchmarkMetrics {
+  label: string;
+  ticker: string;
+  disclaimer: string;
+  startDate: string;
+  endDate: string;
+  matchedDays: number;
+  portfolioAnnReturn: number | null;
+  benchmarkAnnReturn: number | null;
+  activeReturnAnn: number | null;
+  portfolioAnnVolatility: number | null;
+  benchmarkAnnVolatility: number | null;
+  benchmarkMaxDrawdown: number | null;
+  beta: number | null;
+  correlation: number | null;
+  trackingError: number | null;
+  informationRatio: number | null;
+  series: { date: string; portfolio: number; benchmark: number }[];
+}
+
+export interface ComparisonSummary {
+  holdingCount: number;
+  portfolioValueInr: number;
+  totalReturn: number | null;
+  annualisedReturn: number | null;
+  annualisedVolatility: number | null;
+  maxDrawdown: number | null;
+  sharpe: number | null;
+  sortino: number | null;
+  calmar: number | null;
+  var99: number | null;
+  var99Inr: number | null;
+  es99: number | null;
+  es99Inr: number | null;
+  var95: number | null;
+  var95Inr: number | null;
+  es95: number | null;
+  es95Inr: number | null;
+  var99Fhs: number | null;
+  var99FhsInr: number | null;
+  hhiWeight: number | null;
+  effectiveNWeight: number | null;
+  largestRiskContributor: string;
+  largestRiskShare: number | null;
+  beta: number | null;
+  trackingError: number | null;
+}
+
+export interface ComparisonPayload {
+  labelA: string;
+  labelB: string;
+  startDate: string;
+  endDate: string;
+  matchedDays: number;
+  portfolioValueInr: number;
+  riskFreeRate: number;
+  portfolioA: ComparisonSummary;
+  portfolioB: ComparisonSummary;
+  deltaBMinusA: Record<string, number | null>;
+  series: { date: string; portfolioA: number; portfolioB: number; benchmark?: number }[];
+  insights: string[];
+  holdingsA: { ticker: string; symbol: string; name: string; weight: number }[];
+  holdingsB: { ticker: string; symbol: string; name: string; weight: number }[];
+}
+
+export interface CustomStressPayload {
+  scenario: string;
+  disclaimer: string;
+  portfolioValueInr: number;
+  portfolioReturn: number;
+  portfolioInr: number;
+  holdings: {
+    ticker: string;
+    symbol: string;
+    name: string;
+    assetClass: string;
+    weight: number;
+    shock: number;
+    shockSource: string;
+    contribution: number;
+    impactInr: number;
+  }[];
 }
 
 export interface PerformanceRow {
@@ -178,6 +271,9 @@ export interface PortfolioPayload {
   };
   holdings: Holding[];
   concentration: ConcentrationMetrics;
+  assetClassBreakdown?: AssetClassRow[];
+  benchmark?: BenchmarkMetrics | null;
+  takeaways?: string[];
   headline: {
     annualisedReturn: number;
     totalReturn: number;
@@ -322,4 +418,4 @@ export interface CleaningLogEntry {
   source: string | null;
 }
 
-export type TabId = "overview" | "performance" | "var-es" | "stress" | "backtest" | "method";
+export type TabId = "overview" | "performance" | "var-es" | "stress" | "compare" | "backtest" | "method";
