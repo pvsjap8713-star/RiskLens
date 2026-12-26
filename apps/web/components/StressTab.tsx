@@ -1,10 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart, Bar, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Download, SlidersHorizontal } from "lucide-react";
 import type { CustomStressPayload, PortfolioMode, PortfolioPayload } from "@/lib/types";
-import { fmtDate, fmtInr, fmtPct } from "@/lib/format";
+import { CHART_AXIS, CHART_GRID, directionMark, fmtDate, fmtInr, fmtPct } from "@/lib/format";
+import { ChartTooltip } from "./ui/ChartTooltip";
 
 interface StressTabProps {
   data: PortfolioPayload;
@@ -85,38 +98,50 @@ export function StressTab({
     URL.revokeObjectURL(url);
   }
 
+  const worstCrisis = [...stress.crises].sort((a, b) => a.portfolio_return - b.portfolio_return)[0];
+
   return (
     <div className="space-y-5">
       {/* Historical crises */}
-      <div className="card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="card overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#10203c]">Historical Market Crises</h3>
-            <p className="text-xs text-[var(--muted)] mt-0.5">
-              Realised past episodes replayed with today&apos;s daily-rebalanced weights (not a prediction)
+            <h2 className="text-[14px] font-semibold text-[var(--navy)]">Historical Market Crises</h2>
+            <p className="text-[12px] text-[var(--muted)] mt-0.5">
+              Realised episodes replayed with today&apos;s daily-rebalanced weights (not a prediction)
             </p>
           </div>
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600 uppercase">
-            Historical observations
-          </span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {worstCrisis && (
+              <span className="tag bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e9c5c7] num">
+                Worst: {worstCrisis.crisis} ({fmtPct(worstCrisis.portfolio_return, 1)})
+              </span>
+            )}
+            <span className="tag bg-[var(--surface-tint)] text-[var(--text-secondary)] border border-[var(--border)]">
+              Historical observations
+            </span>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 mt-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 p-5 border-b border-[var(--border)]">
           <div className="xl:col-span-6 h-[270px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
-                data={stress.crises.map((c) => ({ name: c.crisis, ret: Number((c.portfolio_return * 100).toFixed(2)) }))}
+                data={stress.crises.map((c) => ({
+                  name: c.crisis,
+                  ret: Number((c.portfolio_return * 100).toFixed(2)),
+                }))}
                 layout="vertical"
-                margin={{ top: 4, right: 20, left: 10, bottom: 4 }}
+                margin={{ top: 4, right: 20, left: 6, bottom: 4 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e8edf4" horizontal={false} />
-                <XAxis type="number" tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: "#5a6b84" }} />
-                <YAxis type="category" dataKey="name" width={145} tick={{ fontSize: 10.5, fill: "#334155" }} />
-                <Tooltip formatter={(v: number) => `${v.toFixed(2)}%`} />
+                <CartesianGrid stroke={CHART_GRID} horizontal={false} />
+                <XAxis type="number" tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: CHART_AXIS }} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={148} tick={{ fontSize: 11, fill: "#334155" }} axisLine={false} tickLine={false} />
+                <Tooltip content={<ChartTooltip labelIsDate={false} valueFormatter={(v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}%`} />} />
                 <ReferenceLine x={0} stroke="#64748b" />
-                <Bar dataKey="ret" radius={[0, 4, 4, 0]}>
+                <Bar dataKey="ret" name="Episode return" radius={[0, 2, 2, 0]}>
                   {stress.crises.map((c) => (
-                    <Cell key={c.crisis} fill={c.portfolio_return < 0 ? "#b91c1c" : "#0f766e"} />
+                    <Cell key={c.crisis} fill={c.portfolio_return < 0 ? "#b83b42" : "#16836b"} />
                   ))}
                 </Bar>
               </BarChart>
@@ -124,12 +149,13 @@ export function StressTab({
           </div>
 
           <div className="xl:col-span-6">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-semibold text-[#10203c]">Crisis Path (INR 100 at prior close)</span>
+            <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+              <span className="text-[12px] font-semibold text-[var(--navy)]">Episode Path (₹100 at prior close)</span>
               <select
+                aria-label="Select historical crisis episode"
                 value={selectedCrisis}
                 onChange={(e) => setSelectedCrisis(e.target.value)}
-                className="rounded border border-[var(--border)] bg-white px-2.5 py-1 text-xs text-slate-800"
+                className="rounded-[5px] border border-[var(--border-strong)] bg-white px-2.5 py-1 text-xs text-[var(--text)] focus:border-[var(--accent)] focus:outline-none"
               >
                 {stress.crises.map((c) => (
                   <option key={c.crisis} value={c.crisis}>
@@ -141,19 +167,19 @@ export function StressTab({
             <div className="h-[235px]">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={activePath} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e8edf4" />
-                  <XAxis dataKey="date" tick={{ fontSize: 10.5, fill: "#5a6b84" }} minTickGap={28} />
-                  <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11, fill: "#5a6b84" }} width={44} />
-                  <Tooltip labelFormatter={(l) => fmtDate(String(l))} formatter={(v: number) => `INR ${v.toFixed(2)}`} />
+                  <CartesianGrid stroke={CHART_GRID} vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 10.5, fill: CHART_AXIS }} minTickGap={28} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
+                  <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11, fill: CHART_AXIS }} width={44} axisLine={false} tickLine={false} />
+                  <Tooltip content={<ChartTooltip valueFormatter={(v) => `₹${v.toFixed(2)}`} />} />
                   <ReferenceLine y={100} stroke="#94a3b8" strokeDasharray="4 4" />
-                  <Line type="monotone" dataKey="value" stroke="#10203c" strokeWidth={2.2} dot={false} />
+                  <Line type="monotone" dataKey="value" name="Portfolio" stroke="#14233d" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           </div>
         </div>
 
-        <div className="overflow-x-auto mt-4">
+        <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
               <tr>
@@ -169,17 +195,18 @@ export function StressTab({
             <tbody>
               {stress.crises.map((c) => (
                 <tr key={c.crisis}>
-                  <td className="font-medium text-slate-900 whitespace-nowrap">{c.crisis}</td>
+                  <td className="font-medium text-[var(--navy)] whitespace-nowrap">{c.crisis}</td>
                   <td className="text-[var(--muted)] whitespace-nowrap">
                     {fmtDate(c.start)} – {fmtDate(c.end)}
                   </td>
-                  <td className="text-right">{c.trading_days}</td>
-                  <td className={`text-right font-semibold ${c.portfolio_return < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                  <td className="text-right num">{c.trading_days}</td>
+                  <td className={`text-right num font-semibold whitespace-nowrap ${c.portfolio_return < 0 ? "text-[var(--bad)]" : "text-[var(--good)]"}`}>
+                    <span className="text-[10px] mr-0.5">{directionMark(c.portfolio_return)}</span>
                     {fmtPct(c.portfolio_return, 1, true)}
                   </td>
-                  <td className="text-right whitespace-nowrap">{fmtInr(c.portfolio_return * meta.portfolioValueInr)}</td>
-                  <td className="text-right whitespace-nowrap text-red-700">
-                    {fmtPct(c.worst_day_return, 1)} ({fmtDate(c.worst_day)})
+                  <td className="text-right num whitespace-nowrap">{fmtInr(c.portfolio_return * meta.portfolioValueInr)}</td>
+                  <td className="text-right num whitespace-nowrap text-[var(--bad)]">
+                    {fmtPct(c.worst_day_return, 1)} <span className="text-[var(--muted)] font-sans">({fmtDate(c.worst_day)})</span>
                   </td>
                   <td className="text-[var(--muted)] text-xs min-w-[200px]">{c.what_happened}</td>
                 </tr>
@@ -190,46 +217,49 @@ export function StressTab({
       </div>
 
       {/* Hypothetical scenarios */}
-      <div className="card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="card overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#10203c]">Hypothetical Stress Scenarios</h3>
-            <p className="text-xs text-[var(--muted)] mt-0.5">
-              Invented round-number shocks — <strong>no probability is attached</strong> and these are not forecasts
+            <h2 className="text-[14px] font-semibold text-[var(--navy)]">Hypothetical Stress Scenarios</h2>
+            <p className="text-[12px] text-[var(--muted)] mt-0.5">
+              Illustrative round-number shocks — <strong>no probability is attached</strong> and these are not forecasts
             </p>
           </div>
-          <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-[10px] font-semibold text-amber-800 uppercase">
+          <span className="tag bg-[var(--warn-soft)] border border-[#e7cfa0] text-[var(--warn)]">
             Hypothetical assumption
           </span>
         </div>
 
-        <div className="overflow-x-auto mt-4">
+        <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
               <tr>
                 <th>Scenario</th>
                 <th className="text-right">Portfolio impact</th>
                 <th className="text-right">Rupee impact</th>
-                <th>Asset assumptions (weight × shock)</th>
+                <th>Asset assumptions (shock)</th>
               </tr>
             </thead>
             <tbody>
               {stress.scenarios.map((s) => (
                 <tr key={s.scenario}>
-                  <td className="font-medium text-slate-900 whitespace-nowrap">{s.scenario}</td>
-                  <td className={`text-right font-semibold ${s.portfolioReturn < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                  <td className="font-medium text-[var(--navy)] whitespace-nowrap">{s.scenario}</td>
+                  <td className={`text-right num font-semibold whitespace-nowrap ${s.portfolioReturn < 0 ? "text-[var(--bad)]" : "text-[var(--good)]"}`}>
+                    <span className="text-[10px] mr-0.5">{directionMark(s.portfolioReturn)}</span>
                     {fmtPct(s.portfolioReturn, 1, true)}
                   </td>
-                  <td className="text-right whitespace-nowrap">{fmtInr(s.portfolioInr)}</td>
+                  <td className="text-right num whitespace-nowrap">{fmtInr(s.portfolioInr, true)}</td>
                   <td className="text-xs text-[var(--muted)]">
                     <div className="flex flex-wrap gap-1.5">
                       {Object.entries(s.assumptions).map(([name, shock]) => (
-                        <span key={name} className="rounded bg-slate-100 px-1.5 py-0.5 whitespace-nowrap">
-                          {name.split(" ")[0]}: <strong>{fmtPct(shock, 0, true)}</strong>
+                        <span key={name} className="tag bg-[var(--surface-tint)] text-[var(--text-secondary)] border border-[var(--border)]">
+                          {name.split(" ")[0]}: <strong className="num text-[var(--navy)]">{fmtPct(shock, 0, true)}</strong>
                         </span>
                       ))}
                       {s.truncated && (
-                        <span className="text-[10.5px] italic text-slate-500">Top 10 shown; impact covers all holdings</span>
+                        <span className="text-[10.5px] italic text-[var(--muted)] self-center">
+                          Top 10 shown; impact covers all holdings
+                        </span>
                       )}
                     </div>
                   </td>
@@ -242,34 +272,35 @@ export function StressTab({
 
       {/* Custom User-Defined Stress Shock Builder */}
       <div className="card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="panel-header">
           <div>
-            <h3 className="text-sm font-semibold text-[#10203c] flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-[#1b64be]" />
-              Custom Stress Shock Builder (By Asset Class)
-            </h3>
-            <p className="text-xs text-[var(--muted)] mt-0.5">
-              Enter your own one-step shocks (−100% to +100%). Applied deterministically to <strong>{fmtInr(meta.portfolioValueInr)}</strong> — no probability attached.
+            <h2 className="text-[14px] font-semibold text-[var(--navy)] flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-[var(--accent)]" />
+              Custom Stress Shock Builder (by Asset Class)
+            </h2>
+            <p className="text-[12px] text-[var(--muted)] mt-0.5">
+              Define one-step shocks (−100% to +100%), applied deterministically to{" "}
+              <strong className="num text-[var(--navy)]">{fmtInr(meta.portfolioValueInr)}</strong> — no probability attached.
             </p>
           </div>
-          <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 text-[10px] font-semibold text-amber-800 uppercase">
+          <span className="tag bg-[var(--warn-soft)] border border-[#e7cfa0] text-[var(--warn)]">
             User-defined assumption
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 mt-4">
           <label className="text-xs">
-            <span className="block text-[11px] font-medium text-slate-600 mb-1">Scenario name</span>
+            <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Scenario name</span>
             <input
               type="text"
               value={scenarioName}
               onChange={(e) => setScenarioName(e.target.value)}
-              className="w-full rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs"
+              className="w-full rounded-[5px] border border-[var(--border-strong)] px-2.5 py-1.5 text-xs focus:border-[var(--accent)] focus:outline-none"
             />
           </label>
           {Object.entries(classShocksPct).map(([cls, pct]) => (
             <label key={cls} className="text-xs">
-              <span className="block text-[11px] font-medium text-slate-600 mb-1">{cls} shock (%)</span>
+              <span className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">{cls} shock (%)</span>
               <input
                 type="number"
                 min={-100}
@@ -277,7 +308,7 @@ export function StressTab({
                 step={5}
                 value={pct}
                 onChange={(e) => setClassShocksPct((prev) => ({ ...prev, [cls]: Number(e.target.value) }))}
-                className="w-full rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs tabular text-right"
+                className="num w-full rounded-[5px] border border-[var(--border-strong)] px-2.5 py-1.5 text-xs text-right focus:border-[var(--accent)] focus:outline-none"
               />
             </label>
           ))}
@@ -288,69 +319,73 @@ export function StressTab({
             type="button"
             disabled={customLoading}
             onClick={() => void runCustomStress()}
-            className="rounded-md bg-[#10203c] hover:bg-[#1b3158] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="rounded-[5px] bg-[var(--navy)] hover:bg-[var(--navy-muted)] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold cursor-pointer transition"
           >
-            {customLoading ? "Calculating..." : "Calculate Custom Stress"}
+            {customLoading ? "Calculating…" : "Calculate Custom Stress"}
           </button>
           {customResult && (
             <button
               type="button"
               onClick={downloadCustomCsv}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-white hover:bg-slate-50 text-[#10203c] px-3.5 py-2 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-[5px] border border-[var(--border-strong)] bg-white hover:bg-[var(--surface-subtle)] text-[var(--navy)] px-3.5 py-2 text-xs font-medium cursor-pointer transition"
             >
               <Download className="w-3.5 h-3.5" /> Export Scenario CSV
             </button>
           )}
         </div>
-        {customError && <p className="mt-2 text-xs text-red-700">{customError}</p>}
+        {customError && <p className="mt-2.5 text-xs text-[var(--bad)]">{customError}</p>}
 
         {customResult && (
-          <div className="mt-4 overflow-x-auto">
-            <div className="mb-3 rounded-md bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-[#10203c]">{customResult.scenario}</span>
-              <span className={`font-bold tabular text-sm ${customResult.portfolioReturn < 0 ? "text-red-700" : "text-emerald-700"}`}>
-                {fmtPct(customResult.portfolioReturn, 2, true)} · {fmtInr(customResult.portfolioInr)}
+          <div className="mt-4 border border-[var(--border)] rounded-[6px] overflow-hidden">
+            <div className="bg-[var(--surface-subtle)] border-b border-[var(--border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[var(--navy)]">{customResult.scenario}</span>
+              <span className={`num font-semibold text-sm ${customResult.portfolioReturn < 0 ? "text-[var(--bad)]" : "text-[var(--good)]"}`}>
+                {directionMark(customResult.portfolioReturn)} {fmtPct(customResult.portfolioReturn, 2, true)} · {fmtInr(customResult.portfolioInr, true)}
               </span>
             </div>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Holding</th>
-                  <th>Class</th>
-                  <th className="text-right">Weight</th>
-                  <th className="text-right">Shock</th>
-                  <th className="text-right">Contribution</th>
-                  <th className="text-right">Impact (₹)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customResult.holdings.slice(0, 20).map((h) => (
-                  <tr key={h.ticker}>
-                    <td className="font-medium text-slate-900">{h.name}</td>
-                    <td className="text-[var(--muted)]">{h.assetClass}</td>
-                    <td className="text-right">{fmtPct(h.weight, 1)}</td>
-                    <td className="text-right">{fmtPct(h.shock, 1, true)}</td>
-                    <td className={`text-right ${h.contribution < 0 ? "text-red-700" : "text-emerald-700"}`}>
-                      {fmtPct(h.contribution, 2, true)}
-                    </td>
-                    <td className={`text-right font-semibold whitespace-nowrap ${h.impactInr < 0 ? "text-red-700" : "text-emerald-700"}`}>
-                      {fmtInr(h.impactInr)}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Holding</th>
+                    <th>Class</th>
+                    <th className="text-right">Weight</th>
+                    <th className="text-right">Shock</th>
+                    <th className="text-right">Contribution</th>
+                    <th className="text-right">Impact (₹)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {customResult.holdings.slice(0, 20).map((h) => (
+                    <tr key={h.ticker}>
+                      <td className="font-medium text-[var(--navy)]">{h.name}</td>
+                      <td className="text-[var(--muted)]">{h.assetClass}</td>
+                      <td className="text-right num">{fmtPct(h.weight, 1)}</td>
+                      <td className="text-right num">{fmtPct(h.shock, 1, true)}</td>
+                      <td className={`text-right num ${h.contribution < 0 ? "text-[var(--bad)]" : "text-[var(--good)]"}`}>
+                        {fmtPct(h.contribution, 2, true)}
+                      </td>
+                      <td className={`text-right num font-semibold whitespace-nowrap ${h.impactInr < 0 ? "text-[var(--bad)]" : "text-[var(--good)]"}`}>
+                        {fmtInr(h.impactInr, true)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
 
       {/* Volatility regimes */}
-      <div className="card p-5">
-        <h3 className="text-sm font-semibold text-[#10203c]">Normal vs. Volatile Regimes (Hindsight Classification)</h3>
-        <p className="text-xs text-[var(--muted)] mt-0.5">
-          Full-sample 20-day volatility threshold = {fmtPct(stress.regimeThreshold, 2)} daily (for describing the past, not live signalling)
-        </p>
-        <div className="overflow-x-auto mt-3">
+      <div className="card overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--border)]">
+          <h2 className="text-[14px] font-semibold text-[var(--navy)]">Normal vs. Volatile Regimes (Hindsight Classification)</h2>
+          <p className="text-[12px] text-[var(--muted)] mt-0.5">
+            Full-sample 20-day volatility threshold = <span className="num">{fmtPct(stress.regimeThreshold, 2)}</span> daily (descriptive only, not a real-time signal)
+          </p>
+        </div>
+        <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
               <tr>
@@ -366,15 +401,15 @@ export function StressTab({
             <tbody>
               {stress.regimes.map((r) => (
                 <tr key={r.regime}>
-                  <td className="font-semibold text-slate-900">{r.regime}</td>
-                  <td className="text-right">{r.days.toLocaleString("en-IN")}</td>
-                  <td className="text-right">{fmtPct(r.share_of_days, 1)}</td>
-                  <td className="text-right">{fmtPct(r.daily_volatility, 2)}</td>
-                  <td className="text-right font-semibold text-[#1b64be]">
+                  <td className="font-semibold text-[var(--navy)]">{r.regime}</td>
+                  <td className="text-right num">{r.days.toLocaleString("en-IN")}</td>
+                  <td className="text-right num">{fmtPct(r.share_of_days, 1)}</td>
+                  <td className="text-right num">{fmtPct(r.daily_volatility, 2)}</td>
+                  <td className="text-right num font-semibold text-[var(--accent)]">
                     {r.average_correlation !== null ? r.average_correlation.toFixed(2) : "N/A"}
                   </td>
-                  <td className="text-right">{fmtPct(r.share_of_days_losing_2_percent, 1)}</td>
-                  <td className="text-right text-red-700">{fmtPct(r.worst_day, 2)}</td>
+                  <td className="text-right num">{fmtPct(r.share_of_days_losing_2_percent, 1)}</td>
+                  <td className="text-right num text-[var(--bad)]">{fmtPct(r.worst_day, 2)}</td>
                 </tr>
               ))}
             </tbody>

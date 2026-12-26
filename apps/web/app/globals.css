@@ -1,18 +1,34 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-sans), "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono), "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
 :root {
-  --navy: #10203c;
-  --navy-soft: #1b3158;
-  --blue: #1b64be;
-  --blue-soft: #e9f2fc;
-  --bg: #f4f6fa;
+  --navy: #14233d;
+  --navy-deep: #101d33;
+  --navy-muted: #1e3152;
+  --bg: #f6f7f9;
   --surface: #ffffff;
-  --border: #dce3ee;
+  --surface-subtle: #fafbfc;
+  --surface-tint: #f1f4f8;
+  --border: #e3e8ef;
+  --border-strong: #cdd5e0;
   --text: #152238;
-  --muted: #5a6b84;
-  --good: #0f766e;
-  --warn: #b45309;
-  --bad: #b91c1c;
+  --text-secondary: #4a596d;
+  --muted: #667386;
+  --accent: #2468b8;
+  --accent-hover: #1d579d;
+  --accent-soft: #eef4fb;
+  --good: #16836b;
+  --good-soft: #edf7f4;
+  --bad: #b83b42;
+  --bad-soft: #fbefef;
+  --warn: #b7791f;
+  --warn-soft: #fcf6ea;
+  --violet: #5b4db8;
+  --violet-soft: #f2f0fb;
 }
 
 * {
@@ -25,28 +41,65 @@ body {
   padding: 0;
   background-color: var(--bg);
   color: var(--text);
-  font-feature-settings: "tnum" 1, "cv05" 1;
+  overflow-x: clip;
 }
 
+/* Tabular numerals for aligned financial figures */
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
+.num {
+  font-family: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Remove ugly browser-default number input spinners globally */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Clean keyboard focus rings */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Restrained research desk panel */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(16, 32, 60, 0.04);
+  border-radius: 8px;
 }
 
-.kpi-card {
+.panel-header {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
-  min-height: 124px;
-  padding: 16px 18px;
+  gap: 0.75rem;
 }
 
+.section-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.surface-rule {
+  border-top: 1px solid var(--border);
+}
+
+/* Precision financial data tables */
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -56,19 +109,18 @@ body {
 .data-table th {
   text-align: left;
   font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-size: 0.71875rem;
+  letter-spacing: 0.02em;
   color: var(--muted);
-  background: #f8fafd;
-  border-bottom: 1px solid var(--border);
-  padding: 9px 10px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border-strong);
+  padding: 9px 12px;
   white-space: nowrap;
 }
 
 .data-table td {
-  border-bottom: 1px solid #eef2f7;
-  padding: 9px 10px;
+  border-bottom: 1px solid #edf1f5;
+  padding: 9px 12px;
   vertical-align: middle;
   font-variant-numeric: tabular-nums;
 }
@@ -78,5 +130,90 @@ body {
 }
 
 .data-table tbody tr:hover {
-  background: #f9fbfe;
+  background: #f8fafc;
+}
+
+.data-table tfoot td {
+  border-top: 1px solid var(--border-strong);
+  border-bottom: none;
+  padding: 10px 12px;
+  background: var(--surface-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle research desk badges (quiet, low saturation) */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* Custom dark sidebar scrollbars */
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle transitions & skeleton respecting prefers-reduced-motion */
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.panel-enter {
+  animation: panelIn 180ms ease-out;
+}
+
+@keyframes skeletonPulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.skeleton {
+  background: #e9edf3;
+  border-radius: 6px;
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-enter,
+  .skeleton {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,9 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { LayoutDashboard, TrendingUp, ShieldAlert, Zap, CheckCircle2, BookOpen, AlertTriangle, Info, GitCompare } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  GitCompare,
+  Info,
+  LayoutDashboard,
+  ShieldAlert,
+  SlidersHorizontal,
+  TrendingUp,
+} from "lucide-react";
 import type { BacktestPayload, DataStatus, PortfolioMode, PortfolioPayload, SymbolEntry, TabId } from "@/lib/types";
-import { fmtInr } from "@/lib/format";
+import { fmtDate, fmtInr } from "@/lib/format";
 import { Sidebar } from "./Sidebar";
 import { OverviewTab } from "./OverviewTab";
 import { PerformanceTab } from "./PerformanceTab";
@@ -12,12 +23,13 @@ import { StressTab } from "./StressTab";
 import { CompareTab } from "./CompareTab";
 import { BacktestTab } from "./BacktestTab";
 import { MethodTab } from "./MethodTab";
+import { ToastStack, type ToastMessage } from "./ui/Toast";
 
 const TABS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "performance", label: "Performance", icon: TrendingUp },
   { id: "var-es", label: "VaR & ES", icon: ShieldAlert },
-  { id: "stress", label: "Stress Tests", icon: Zap },
+  { id: "stress", label: "Stress Tests", icon: Activity },
   { id: "compare", label: "Compare A vs B", icon: GitCompare },
   { id: "backtest", label: "Backtesting", icon: CheckCircle2 },
   { id: "method", label: "Method & Reports", icon: BookOpen },
@@ -58,6 +70,7 @@ export function RiskLensApp() {
   const [portfolio, setPortfolio] = useState<PortfolioPayload | null>(null);
   const [backtest, setBacktest] = useState<BacktestPayload | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [mobileBuilderOpen, setMobileBuilderOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [costLoading, setCostLoading] = useState(false);
@@ -65,6 +78,18 @@ export function RiskLensApp() {
   const [sidebarError, setSidebarError] = useState<string | null>(null);
   const [btError, setBtError] = useState<string | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const toastSeq = useRef(0);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const pushToast = useCallback((kind: ToastMessage["kind"], text: string) => {
+    const id = ++toastSeq.current;
+    setToasts((prev) => [...prev.slice(-2), { id, kind, text }]);
+  }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   const buildRequestBody = useCallback(
     (
@@ -187,15 +212,13 @@ export function RiskLensApp() {
     if (next === mode) return;
     setSidebarError(null);
     if (next === "amount") {
-      // Percent -> Amount: preserve holdings and convert using active portfolio value (fallback ₹10,00,000).
       const base = Number.isFinite(draftPortfolioValue) && draftPortfolioValue > 0 ? draftPortfolioValue : appliedPortfolioValue;
       const converted: Record<string, number> = {};
       for (const [t, pct] of Object.entries(draftWeights)) {
-        converted[t] = Number.isFinite(pct) && pct >= 0 ? Math.round((base * pct) / 100 * 100) / 100 : 0;
+        converted[t] = Number.isFinite(pct) && pct >= 0 ? Math.round(((base * pct) / 100) * 100) / 100 : 0;
       }
       setDraftAmounts(converted);
     } else {
-      // Amount -> Percent: preserve holdings and convert cleanly to exact 100.00% if total > 0.
       const tickers = Object.keys(draftAmounts);
       const total = tickers.reduce((acc, t) => acc + (Number.isFinite(draftAmounts[t]) && draftAmounts[t] > 0 ? draftAmounts[t] : 0), 0);
       const converted: Record<string, number> = {};
@@ -249,6 +272,7 @@ export function RiskLensApp() {
     setDraftWeights((prev) => ({ ...prev, [tk]: 0 }));
     setDraftAmounts((prev) => ({ ...prev, [tk]: 0 }));
     setSidebarError(null);
+    pushToast("info", `Added ${entry.symbol} to draft. Assign a weight or amount to apply.`);
   }
 
   function handleEqualWeights() {
@@ -280,6 +304,7 @@ export function RiskLensApp() {
     setDraftNames((prev) => ({ ...prev, ...status.displayNames }));
     setRiskFreePct(Number((status.defaultRiskFreeRate * 100).toFixed(2)));
     setSidebarError(null);
+    pushToast("info", "Restored Original 5-asset portfolio in draft.");
   }
 
   async function handleApply() {
@@ -297,13 +322,17 @@ export function RiskLensApp() {
       if (analysed.meta.isDefaultPortfolio && Math.abs(analysed.meta.portfolioValueInr - (status?.portfolioValueInr ?? 1_000_000)) < 0.01) {
         void fetchBacktest(mode, draftWeights, draftAmounts, analysed.meta.portfolioValueInr);
       } else {
-        // Strict isolation: never show the 5-asset baseline for another portfolio or amount.
         setBacktest(null);
         setBtError(null);
       }
+      pushToast(
+        "success",
+        `Analysed ${analysed.holdings.length} holding${analysed.holdings.length === 1 ? "" : "s"} (${fmtInr(analysed.meta.portfolioValueInr)}).`,
+      );
     } catch (err) {
-      // Retain last valid portfolio on screen!
-      setSidebarError(err instanceof Error ? err.message : "Invalid portfolio.");
+      const msg = err instanceof Error ? err.message : "Invalid portfolio.";
+      setSidebarError(msg);
+      pushToast("error", "Portfolio update blocked. Previous valid portfolio remains active.");
     } finally {
       setLoading(false);
     }
@@ -316,12 +345,33 @@ export function RiskLensApp() {
     try {
       const analysed = await fetchAnalysis(appliedMode, appliedWeights, appliedAmounts, appliedPortfolioValue, appliedRf, bps);
       setPortfolio(analysed);
+      pushToast("success", `Rebalancing costs updated to ${bps} bps.`);
     } catch (err) {
       setSidebarError(err instanceof Error ? err.message : "Failed to update transaction costs.");
     } finally {
       setCostLoading(false);
     }
   }
+
+  function handleTabKeyDown(e: React.KeyboardEvent, idx: number) {
+    let next = idx;
+    if (e.key === "ArrowRight") next = (idx + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") next = (idx - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    setActiveTab(TABS[next].id);
+    tabRefs.current[next]?.focus();
+  }
+
+  const activeTitle = portfolio
+    ? portfolio.meta.isDefaultPortfolio
+      ? "Original 5-Asset Demonstration Portfolio"
+      : portfolio.holdings.length === 1
+      ? `Single-Asset Analysis — ${portfolio.holdings[0].name}`
+      : `Custom Portfolio (${portfolio.holdings.length} holdings)`
+    : "Loading portfolio snapshot…";
 
   const activeSummary = portfolio
     ? portfolio.holdings.length <= 6
@@ -334,7 +384,7 @@ export function RiskLensApp() {
     : "";
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen">
+    <div className="flex flex-col lg:flex-row min-h-screen bg-[var(--bg)]">
       <Sidebar
         status={status}
         mode={mode}
@@ -346,6 +396,8 @@ export function RiskLensApp() {
         riskFreePct={riskFreePct}
         loading={loading}
         error={sidebarError}
+        mobileOpen={mobileBuilderOpen}
+        onCloseMobile={() => setMobileBuilderOpen(false)}
         onChangeMode={handleChangeMode}
         onChangeWeight={handleChangeWeight}
         onChangeAmount={handleChangeAmount}
@@ -365,68 +417,132 @@ export function RiskLensApp() {
       />
 
       <main className="flex-1 min-w-0 flex flex-col">
-        <header className="bg-white border-b border-[var(--border)] px-6 py-4 sticky top-0 z-20">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-lg font-bold text-[#10203c] tracking-tight">
-                {portfolio?.meta.isDefaultPortfolio === false
-                  ? portfolio.holdings.length === 1
-                    ? `Single-Asset Risk Analysis — ${portfolio.holdings[0].symbol}`
-                    : `Custom Portfolio Risk Analysis (${portfolio.holdings.length} holdings)`
-                  : "Original 5-Asset Demonstration Portfolio"}
-              </h1>
-              <p className="text-xs text-[var(--muted)] mt-0.5">
-                {portfolio
-                  ? `${activeSummary} · Total ${fmtInr(portfolio.meta.portfolioValueInr)} · ${portfolio.meta.firstDate} to ${portfolio.meta.dataThrough}`
-                  : "Loading real validated NSE market data from Neon Postgres..."}
-              </p>
+        {/* Compact mobile / tablet brand + edit button */}
+        <div className="lg:hidden bg-[#101d33] text-white px-4 py-2.5 flex items-center justify-between border-b border-[#1b2e4d]">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="h-6 w-6 rounded-[4px] bg-[#2468b8] flex items-center justify-center font-semibold text-[11px] shrink-0">
+              RL
             </div>
-            <div className="flex items-center gap-2 text-[11px] flex-wrap">
-              {hasPendingChanges && (
-                <span className="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-1 font-semibold text-amber-900">
-                  Pending edits (not applied)
-                </span>
-              )}
-              <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-1 font-medium text-[#1b64be]">
-                {status?.provider ?? "Yahoo Finance"} · NSE-verified
-              </span>
-              <span className="hidden sm:inline rounded-full bg-amber-50 border border-amber-200 px-2.5 py-1 font-medium text-amber-800">
-                Historical snapshot · Not advice
-              </span>
-            </div>
+            <span className="text-sm font-semibold tracking-tight truncate">RiskLens</span>
+            <span className="hidden sm:inline text-[11px] text-[#9fb0c8] truncate">· Research Desk</span>
           </div>
+          <button
+            type="button"
+            onClick={() => setMobileBuilderOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-[5px] bg-white/10 hover:bg-white/18 border border-white/15 px-3 py-1.5 text-xs font-medium cursor-pointer shrink-0"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            Edit Portfolio
+            {hasPendingChanges && <span className="h-1.5 w-1.5 rounded-full bg-[#e3a749]" />}
+          </button>
+        </div>
 
-          {hasPendingChanges && portfolio && (
-            <div className="mt-2.5 rounded-md bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-900">
-              <strong>Results below reflect the last applied portfolio:</strong> {activeSummary} ({fmtInr(portfolio.meta.portfolioValueInr)}). Pending edits have not been applied.
+        {/* Clean editorial top header + bottom-border navigation */}
+        <header className="bg-white border-b border-[var(--border)] px-4 sm:px-6 lg:px-8 pt-4 sticky top-0 z-20">
+          <div className="max-w-[1380px] mx-auto">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-[17px] sm:text-[18px] font-semibold text-[var(--navy)] tracking-tight leading-tight">
+                    {activeTitle}
+                  </h1>
+                  {portfolio && (
+                    <span className="tag bg-[var(--surface-tint)] text-[var(--text-secondary)] border border-[var(--border)]">
+                      {portfolio.holdings.length} holding{portfolio.holdings.length === 1 ? "" : "s"}
+                    </span>
+                  )}
+                  {hasPendingChanges && (
+                    <span className="tag bg-[var(--warn-soft)] text-[var(--warn)] border border-[#e7cfa0]">
+                      Draft changes pending
+                    </span>
+                  )}
+                </div>
+                <p className="text-[12px] text-[var(--muted)] mt-0.5 truncate">
+                  {portfolio
+                    ? `${activeSummary} · ${fmtDate(portfolio.meta.firstDate)} – ${fmtDate(portfolio.meta.dataThrough)}`
+                    : "Retrieving verified NSE historical dataset…"}
+                </p>
+              </div>
+              <div className="hidden md:flex items-center gap-2 text-[11px] shrink-0 pt-0.5">
+                <span className="tag bg-[var(--accent-soft)] text-[var(--accent)] border border-[#cfe0f4]">
+                  {status?.provider ?? "Yahoo Finance"} · NSE-verified
+                </span>
+                <span className="tag bg-[var(--surface-subtle)] text-[var(--muted)] border border-[var(--border)]">
+                  Historical snapshot · Not advice
+                </span>
+              </div>
+            </div>
+
+            {hasPendingChanges && portfolio && (
+              <div className="mb-2.5 rounded-[5px] bg-[var(--warn-soft)] border border-[#e7cfa0] px-3 py-1.5 text-[11.5px] text-[#7a4f0e] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Displaying last applied portfolio: <strong>{fmtInr(portfolio.meta.portfolioValueInr)}</strong> ({portfolio.holdings.length} holdings). Draft edits are not applied yet.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileBuilderOpen(true)}
+                  className="lg:hidden font-semibold underline cursor-pointer"
+                >
+                  Review draft
+                </button>
+              </div>
+            )}
+
+            {/* Institutional underline tab bar */}
+            <nav
+              role="tablist"
+              aria-label="RiskLens analytical sections"
+              className="flex gap-1 overflow-x-auto no-scrollbar -mb-px"
+            >
+              {TABS.map((tab, idx) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(el) => {
+                      tabRefs.current[idx] = el;
+                    }}
+                    id={`tab-${tab.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls={`panel-${tab.id}`}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => setActiveTab(tab.id)}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    className={`relative inline-flex items-center gap-1.5 px-3 py-2.5 text-[12.5px] whitespace-nowrap transition cursor-pointer border-b-2 ${
+                      active
+                        ? "border-[var(--navy)] text-[var(--navy)] font-semibold"
+                        : "border-transparent text-[var(--muted)] font-medium hover:text-[var(--text)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </header>
+
+        {/* Main analytical workspace */}
+        <section
+          id={`panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
+          className="px-4 sm:px-6 lg:px-8 py-6 max-w-[1380px] w-full mx-auto flex-1"
+        >
+          {bootError && (
+            <div className="card p-5 border-[#e9c5c7] bg-[var(--bad-soft)] text-[var(--bad)] text-sm">
+              <strong>Could not connect to RiskLens API:</strong> {bootError}
             </div>
           )}
 
-          <nav className="flex gap-1 mt-3 overflow-x-auto pb-0.5">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                    active ? "bg-[#10203c] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
-        </header>
-
-        <section className="p-6 max-w-[1440px] w-full mx-auto flex-1">
-          {bootError && (
-            <div className="card p-6 border-red-200 bg-red-50 text-red-800 text-sm">
-              <strong>Could not connect to RiskLens API:</strong> {bootError}
+          {loading && portfolio && (
+            <div className="mb-4 flex items-center gap-2 rounded-[6px] border border-[#cfe0f4] bg-[var(--accent-soft)] px-3.5 py-2 text-xs text-[var(--accent)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
+              Recalculating risk metrics on verified historical prices…
             </div>
           )}
 
@@ -434,10 +550,10 @@ export function RiskLensApp() {
             const infoItems = portfolio.meta.warnings.filter((w) => w.includes("independently verified"));
             const warnItems = portfolio.meta.warnings.filter((w) => !w.includes("independently verified"));
             return (
-              <div className="mb-4 space-y-2">
+              <div className="mb-5 space-y-2">
                 {infoItems.length > 0 && (
-                  <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-2.5 text-xs text-slate-800 flex items-start gap-2.5">
-                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#1b64be]" />
+                  <div className="rounded-[6px] bg-[var(--accent-soft)] border border-[#cfe0f4] px-4 py-2.5 text-xs text-[var(--text)] flex items-start gap-2.5">
+                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent)]" />
                     <div className="space-y-1">
                       {infoItems.map((w) => (
                         <div key={w}>{w}</div>
@@ -446,8 +562,8 @@ export function RiskLensApp() {
                   </div>
                 )}
                 {warnItems.length > 0 && (
-                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-900 flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                  <div className="rounded-[6px] bg-[var(--warn-soft)] border border-[#e7cfa0] px-4 py-2.5 text-xs text-[#7a4f0e] flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--warn)]" />
                     <div className="space-y-1">
                       {warnItems.map((w) => (
                         <div key={w}>{w}</div>
@@ -460,15 +576,18 @@ export function RiskLensApp() {
           })()}
 
           {!portfolio && !bootError && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 animate-pulse">
-              {[...Array(8)].map((_, i) => (
-                <div key={i} className="card h-[124px] bg-slate-100/80" />
-              ))}
+            <div className="space-y-5">
+              <div className="skeleton h-[96px] w-full" />
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div className="skeleton h-[340px] lg:col-span-8" />
+                <div className="skeleton h-[340px] lg:col-span-4" />
+              </div>
+              <div className="skeleton h-[220px] w-full" />
             </div>
           )}
 
           {portfolio && (
-            <>
+            <div key={activeTab} className="panel-enter">
               {activeTab === "overview" && (
                 <OverviewTab
                   data={portfolio}
@@ -478,6 +597,7 @@ export function RiskLensApp() {
                   onChangeWeight={handleChangeWeight}
                   onChangeAmount={handleChangeAmount}
                   onRemoveTicker={handleRemoveTicker}
+                  onOpenTab={setActiveTab}
                 />
               )}
               {activeTab === "performance" && (
@@ -503,6 +623,7 @@ export function RiskLensApp() {
                   appliedAmountsInr={appliedAmounts}
                   appliedPortfolioValue={appliedPortfolioValue}
                   appliedRf={appliedRf}
+                  onNotify={pushToast}
                 />
               )}
               {activeTab === "backtest" && (
@@ -523,12 +644,25 @@ export function RiskLensApp() {
                   appliedAmountsInr={appliedAmounts}
                   appliedPortfolioValue={appliedPortfolioValue}
                   riskFreeRate={appliedRf}
+                  onNotify={pushToast}
                 />
               )}
-            </>
+            </div>
           )}
         </section>
+
+        <footer className="border-t border-[var(--border)] bg-white px-4 sm:px-6 lg:px-8 py-3 text-[11px] text-[var(--muted)]">
+          <div className="max-w-[1380px] mx-auto flex flex-wrap items-center justify-between gap-2">
+            <span>
+              RiskLens — Portfolio Risk Research Desk · Snapshot{" "}
+              <span className="num text-[var(--text-secondary)]">{status?.versionId ?? "—"}</span>
+            </span>
+            <span>Historical market data · Educational use only · Not investment advice</span>
+          </div>
+        </footer>
       </main>
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }
