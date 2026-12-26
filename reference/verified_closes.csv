@@ -1,0 +1,60 @@
+date,ticker,nse_close,nse_prev_close,issue,reason,source
+2019-02-13,GOLDBEES.NS,2914.85,2920.55,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/FEB/cm13FEB2019bhav.csv.zip
+2019-02-13,HDFCBANK.NS,2143.45,2129.7,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/FEB/cm13FEB2019bhav.csv.zip
+2019-02-13,RELIANCE.NS,1245.95,1256.4,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/FEB/cm13FEB2019bhav.csv.zip
+2019-02-13,SUNPHARMA.NS,431.25,436.6,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/FEB/cm13FEB2019bhav.csv.zip
+2019-02-13,TCS.NS,2065.4,2051.6,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/FEB/cm13FEB2019bhav.csv.zip
+2019-03-18,SUNPHARMA.NS,465.65,464.35,close_differs_from_nse,Yahoo close differs from the official NSE close,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/MAR/cm18MAR2019bhav.csv.zip
+2019-03-29,GOLDBEES.NS,2808.0,2825.15,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/MAR/cm29MAR2019bhav.csv.zip
+2019-03-29,HDFCBANK.NS,2318.9,2302.8,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/MAR/cm29MAR2019bhav.csv.zip
+2019-03-29,RELIANCE.NS,1363.25,1360.0,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/MAR/cm29MAR2019bhav.csv.zip
+2019-03-29,SUNPHARMA.NS,478.85,475.45,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/MAR/cm29MAR2019bhav.csv.zip
+2019-03-29,TCS.NS,2001.65,2000.3,session_missing,Normal NSE trading day; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/MAR/cm29MAR2019bhav.csv.zip
+2019-12-19,GOLDBEES.NS,33.55,33.596,split_adjusted_twice,Yahoo divided an already post-split price by 100 again,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/DEC/cm19DEC2019bhav.csv.zip
+2019-12-20,GOLDBEES.NS,33.65,33.55,split_adjusted_twice,Yahoo divided an already post-split price by 100 again,https://nsearchives.nseindia.com/content/historical/EQUITIES/2019/DEC/cm20DEC2019bhav.csv.zip
+2020-02-01,GOLDBEES.NS,36.21,35.87,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2020/FEB/cm01FEB2020bhav.csv.zip
+2020-02-01,HDFCBANK.NS,1198.7,1226.3,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2020/FEB/cm01FEB2020bhav.csv.zip
+2020-02-01,RELIANCE.NS,1383.35,1411.65,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2020/FEB/cm01FEB2020bhav.csv.zip
+2020-02-01,SUNPHARMA.NS,422.8,434.3,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2020/FEB/cm01FEB2020bhav.csv.zip
+2020-02-01,TCS.NS,2164.85,2079.05,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2020/FEB/cm01FEB2020bhav.csv.zip
+2023-11-12,GOLDBEES.NS,51.21,51.31,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2023/NOV/cm12NOV2023bhav.csv.zip
+2023-11-12,HDFCBANK.NS,1500.0,1491.5,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2023/NOV/cm12NOV2023bhav.csv.zip
+2023-11-12,RELIANCE.NS,2330.65,2314.9,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2023/NOV/cm12NOV2023bhav.csv.zip
+2023-11-12,SUNPHARMA.NS,1180.6,1179.35,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2023/NOV/cm12NOV2023bhav.csv.zip
+2023-11-12,TCS.NS,3357.3,3333.45,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2023/NOV/cm12NOV2023bhav.csv.zip
+2024-01-20,GOLDBEES.NS,52.86,52.84,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/JAN/cm20JAN2024bhav.csv.zip
+2024-01-20,HDFCBANK.NS,1478.85,1470.65,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/JAN/cm20JAN2024bhav.csv.zip
+2024-01-20,RELIANCE.NS,2713.3,2734.9,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/JAN/cm20JAN2024bhav.csv.zip
+2024-01-20,SUNPHARMA.NS,1326.15,1335.6,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/JAN/cm20JAN2024bhav.csv.zip
+2024-01-20,TCS.NS,3860.65,3943.05,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/JAN/cm20JAN2024bhav.csv.zip
+2024-03-02,GOLDBEES.NS,53.56,52.9,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAR/cm02MAR2024bhav.csv.zip
+2024-03-02,HDFCBANK.NS,1430.75,1430.75,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAR/cm02MAR2024bhav.csv.zip
+2024-03-02,RELIANCE.NS,2982.15,2984.25,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAR/cm02MAR2024bhav.csv.zip
+2024-03-02,SUNPHARMA.NS,1550.55,1559.25,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAR/cm02MAR2024bhav.csv.zip
+2024-03-02,TCS.NS,4107.1,4094.35,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAR/cm02MAR2024bhav.csv.zip
+2024-05-18,GOLDBEES.NS,62.89,61.96,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAY/cm18MAY2024bhav.csv.zip
+2024-05-18,HDFCBANK.NS,1466.05,1464.1,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAY/cm18MAY2024bhav.csv.zip
+2024-05-18,RELIANCE.NS,2869.65,2871.4,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAY/cm18MAY2024bhav.csv.zip
+2024-05-18,SUNPHARMA.NS,1531.9,1531.4,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAY/cm18MAY2024bhav.csv.zip
+2024-05-18,TCS.NS,3851.45,3834.1,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/historical/EQUITIES/2024/MAY/cm18MAY2024bhav.csv.zip
+2024-11-01,GOLDBEES.NS,66.62,66.92,previous_close_repeated,Yahoo repeated the previous close; NSE price moved,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20241101_F_0000.csv.zip
+2025-03-18,GOLDBEES.NS,74.13,73.53,previous_close_repeated,Yahoo repeated the 17 Mar close for all five assets,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250318_F_0000.csv.zip
+2025-03-18,HDFCBANK.NS,1732.2,1710.4,previous_close_repeated,Yahoo repeated the 17 Mar close for all five assets,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250318_F_0000.csv.zip
+2025-03-18,SUNPHARMA.NS,1747.8,1704.3,previous_close_repeated,Yahoo repeated the 17 Mar close for all five assets,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250318_F_0000.csv.zip
+2025-03-18,TCS.NS,3552.45,3497.7,previous_close_repeated,Yahoo repeated the 17 Mar close for all five assets,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250318_F_0000.csv.zip
+2025-05-02,GOLDBEES.NS,78.91,79.09,close_differs_from_nse,Yahoo close differs from the official NSE close,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250502_F_0000.csv.zip
+2025-05-02,HDFCBANK.NS,1925.0,1925.0,close_differs_from_nse,Yahoo close differs from the official NSE close,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250502_F_0000.csv.zip
+2025-05-02,RELIANCE.NS,1422.4,1405.0,close_differs_from_nse,Yahoo close differs from the official NSE close,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250502_F_0000.csv.zip
+2025-05-02,SUNPHARMA.NS,1829.4,1832.3,close_differs_from_nse,Yahoo close differs from the official NSE close,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250502_F_0000.csv.zip
+2025-05-02,TCS.NS,3444.7,3453.7,close_differs_from_nse,Yahoo close differs from the official NSE close,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20250502_F_0000.csv.zip
+2025-10-24,GOLDBEES.NS,100.42,101.7,missing_price,NSE traded normally; Yahoo has no price,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20251024_F_0000.csv.zip
+2026-02-01,GOLDBEES.NS,122.31,131.12,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20260201_F_0000.csv.zip
+2026-02-01,HDFCBANK.NS,922.1,929.25,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20260201_F_0000.csv.zip
+2026-02-01,RELIANCE.NS,1347.0,1395.4,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20260201_F_0000.csv.zip
+2026-02-01,SUNPHARMA.NS,1610.1,1595.3,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20260201_F_0000.csv.zip
+2026-02-01,TCS.NS,3186.9,3123.9,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20260201_F_0000.csv.zip
+2026-11-08,GOLDBEES.NS,116.59,116.2,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261108_F_0000.csv.zip
+2026-11-08,HDFCBANK.NS,784.1,788.25,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261108_F_0000.csv.zip
+2026-11-08,RELIANCE.NS,1324.0,1320.0,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261108_F_0000.csv.zip
+2026-11-08,SUNPHARMA.NS,1915.0,1860.0,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261108_F_0000.csv.zip
+2026-11-08,TCS.NS,2498.8,2498.5,session_missing,NSE held a weekend session; Yahoo has no row,https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_20261108_F_0000.csv.zip

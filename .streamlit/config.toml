@@ -1,0 +1,29 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+address = "localhost"
+showEmailPrompt = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#1b64be"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f5f8"
+textColor = "#191919"
+borderColor = "#dfe3ea"
+font = "Segoe UI, Inter, Helvetica Neue, Arial, sans-serif"
+headingFontWeights = 600
+baseRadius = "8px"
+metricValueFontSize = "1.7rem"
+metricValueFontWeight = 600
+
+[theme.sidebar]
+backgroundColor = "#10203c"
+secondaryBackgroundColor = "#1c3157"
+textColor = "#f2f5fa"
+borderColor = "#38507a"
+primaryColor = "#1f6fd6"
