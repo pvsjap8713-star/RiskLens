@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Literal
@@ -43,38 +44,116 @@ app.add_middleware(
 )
 
 
+# Practical per-request bounds for stateless serverless computation (not an arbitrary 7-stock UI cap).
+V2_MIN_ASSETS = 1
+V2_MAX_ASSETS = 150
+
+
 class PortfolioRequest(BaseModel):
-    weights: dict[str, float] = Field(
-        ...,
-        description="Mapping from NSE Yahoo ticker (e.g. 'HDFCBANK.NS') to percentage (0–100) summing to 100%.",
+    mode: Literal["percent", "amount"] = "percent"
+    weights: dict[str, float] | None = Field(
+        default=None,
+        description="Percentage mode: mapping from NSE Yahoo ticker (e.g. 'HDFCBANK.NS') to percentage (0–100) summing to 100%.",
+    )
+    amounts: dict[str, float] | None = Field(
+        default=None,
+        description="Amount mode: mapping from NSE Yahoo ticker to rupee amount invested (>= 0, total > 0).",
+    )
+    portfolioValueInr: float | None = Field(
+        default=None,
+        gt=0,
+        le=1e13,
+        description="Optional portfolio value in INR for percentage mode (defaults to 10,00,000). Ignored in amount mode where total = sum(amounts).",
     )
     riskFreeRate: float = Field(default=config.DEFAULT_RISK_FREE_RATE, ge=-0.5, le=0.5)
     costBps: float = Field(default=0.0, ge=0.0, le=100.0)
 
 
-def _canonical_cache_key(version_id: str, endpoint: str, weights: dict[str, float], extra: dict[str, Any] | None = None) -> str:
+def _canonical_cache_key(
+    version_id: str,
+    endpoint: str,
+    weights: dict[str, float],
+    portfolio_value: float,
+    extra: dict[str, Any] | None = None,
+) -> str:
     payload = {
         "v": version_id,
         "ep": endpoint,
-        "w": {k: round(float(v), 6) for k, v in sorted(weights.items())},
+        "w": {k: round(float(v), 8) for k, v in sorted(weights.items())},
+        "pv": round(float(portfolio_value), 2),
         "x": extra or {},
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def _validate_and_normalize_weights(raw_percentages: dict[str, float]) -> dict[str, float]:
-    if not raw_percentages:
-        raise HTTPException(status_code=422, detail="Provide between 2 and 7 NSE tickers with percentage weights.")
-    tickers = list(raw_percentages.keys())
+def _check_tickers(tickers: list[str]) -> None:
+    if len(tickers) < V2_MIN_ASSETS:
+        raise HTTPException(status_code=422, detail=f"Choose at least {V2_MIN_ASSETS} NSE asset.")
+    if len(tickers) > V2_MAX_ASSETS:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Portfolio has {len(tickers)} assets, exceeding the current per-request server capacity "
+                f"({V2_MAX_ASSETS} holdings). Remove some holdings to analyse within serverless memory/time limits."
+            ),
+        )
     for t in tickers:
         if not t.endswith(".NS"):
             raise HTTPException(status_code=422, detail=f"Ticker '{t}' must end with '.NS' (NSE listing).")
+
+
+def _resolve_portfolio_inputs(req: PortfolioRequest) -> tuple[dict[str, float], float, dict[str, float], str]:
+    """Validate percent or amount inputs and return (weights, portfolio_value_inr, amounts_inr, mode)."""
+    if req.mode == "amount":
+        if not req.amounts:
+            raise HTTPException(status_code=422, detail="Enter rupee investment amounts for at least 1 NSE asset.")
+        tickers = list(req.amounts.keys())
+        _check_tickers(tickers)
+        names = dashboard.display_names(tickers)
+        clean_amounts: dict[str, float] = {}
+        for ticker, raw_val in req.amounts.items():
+            if raw_val is None or not math.isfinite(float(raw_val)):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Enter a valid finite rupee amount for {names.get(ticker, ticker)}.",
+                )
+            val = float(raw_val)
+            if val < 0:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Investment amount for {names.get(ticker, ticker)} cannot be negative.",
+                )
+            clean_amounts[ticker] = val
+        total = sum(clean_amounts.values())
+        if not math.isfinite(total) or total <= 0:
+            raise HTTPException(
+                status_code=422,
+                detail="Total investment must be greater than INR 0.",
+            )
+        weights = {t: v / total for t, v in clean_amounts.items()}
+        return weights, float(total), clean_amounts, "amount"
+
+    raw_percentages = req.weights
+    if not raw_percentages:
+        raise HTTPException(status_code=422, detail="Provide at least 1 NSE ticker with percentage weights summing to 100%.")
+    tickers = list(raw_percentages.keys())
+    _check_tickers(tickers)
     names = dashboard.display_names(tickers)
-    problem = dashboard.allocation_problem(raw_percentages, names)
+    for ticker, raw_val in raw_percentages.items():
+        if raw_val is None or not math.isfinite(float(raw_val)):
+            raise HTTPException(
+                status_code=422,
+                detail=f"Enter a valid percentage for {names.get(ticker, ticker)}. Use 0 to leave it out.",
+            )
+    problem = dashboard.allocation_problem(
+        raw_percentages, names, min_assets=V2_MIN_ASSETS, max_assets=V2_MAX_ASSETS
+    )
     if problem is not None:
         raise HTTPException(status_code=422, detail=problem)
-    # Remove 0% holdings only if user explicitly passed >0 elsewhere? Keep v1 behaviour: keep exact keys passed.
-    return dashboard.to_weights(raw_percentages)
+    weights = dashboard.to_weights(raw_percentages)
+    pv = float(req.portfolioValueInr if req.portfolioValueInr is not None else config.PORTFOLIO_VALUE_INR)
+    amounts = {t: w * pv for t, w in weights.items()}
+    return weights, pv, amounts, "percent"
 
 
 def _prepare_prices_from_db(
@@ -174,9 +253,11 @@ def _prepare_prices_from_db(
     return prices, prepared
 
 
-def _calculate_with_db_classes(prices: pd.DataFrame, weights: dict[str, float]) -> dashboard.LiveResults:
+def _calculate_with_db_classes(
+    prices: pd.DataFrame, weights: dict[str, float], portfolio_value: float
+) -> dashboard.LiveResults:
     """Compute portfolio using pure risklens engine while reading asset classes from Postgres."""
-    results = dashboard.calculate(prices, weights)
+    results = dashboard.calculate(prices, weights, portfolio_value=portfolio_value)
     info = db.get_symbol_info(list(prices.columns))
     for ticker, meta in info.items():
         results.classes[ticker] = meta["asset_class"]
@@ -208,8 +289,9 @@ def data_status() -> dict[str, Any]:
         "displayNames": meta.get("display_names", config.TICKERS),
         "defaultWeights": {k: round(v * 100.0, 2) for k, v in (meta.get("default_weights") or config.WEIGHTS).items()},
         "sourceNote": meta.get("source_note", "Yahoo Finance adjusted closes, verified against NSE bhavcopy files."),
-        "minAssets": config.MIN_ASSETS,
-        "maxAssets": config.MAX_ASSETS,
+        "minAssets": V2_MIN_ASSETS,
+        "maxAssets": V2_MAX_ASSETS,
+        "capacityNote": f"Supports 1 to {V2_MAX_ASSETS} NSE stocks/ETFs per analysis (system memory/timeout guard).",
         "portfolioValueInr": config.PORTFOLIO_VALUE_INR,
         "defaultRiskFreeRate": config.DEFAULT_RISK_FREE_RATE,
         "minReturns": custom_data.MIN_RETURNS,
@@ -238,22 +320,23 @@ def symbols(q: str = Query(default="", max_length=60), limit: int = Query(defaul
 
 @app.post("/api/v1/portfolio/analyse")
 def analyse_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
-    weights = _validate_and_normalize_weights(req.weights)
+    weights, portfolio_value, amounts, mode = _resolve_portfolio_inputs(req)
     try:
         version = db.get_active_version()
         version_id = version["version_id"]
         cache_key = _canonical_cache_key(
             version_id,
-            "analyse",
+            "analyse_v2",
             weights,
-            {"rf": round(req.riskFreeRate, 6), "cost_bps": round(req.costBps, 4)},
+            portfolio_value,
+            {"rf": round(req.riskFreeRate, 6), "cost_bps": round(req.costBps, 4), "m": mode},
         )
         cached = db.get_cached_response(cache_key)
         if cached is not None:
             return cached
 
         prices, prepared = _prepare_prices_from_db(version, list(weights.keys()))
-        results = _calculate_with_db_classes(prices, weights)
+        results = _calculate_with_db_classes(prices, weights, portfolio_value)
         payload = serialize_portfolio(
             results,
             version_id=version_id,
@@ -261,9 +344,12 @@ def analyse_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
             provider=version["provider"],
             risk_free_rate=req.riskFreeRate,
             cost_bps=req.costBps,
+            mode=mode,
+            amounts=amounts,
+            warnings=list(prepared.warnings),
             prepared=prepared,
         )
-        db.save_cached_response(cache_key, version_id, "analyse", payload)
+        db.save_cached_response(cache_key, version_id, "analyse_v2", payload)
         return payload
     except db.DatabaseUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -271,7 +357,7 @@ def analyse_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
 
 @app.post("/api/v1/portfolio/backtest")
 def backtest_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
-    weights = _validate_and_normalize_weights(req.weights)
+    weights, portfolio_value, _, _ = _resolve_portfolio_inputs(req)
     is_default = set(weights) == set(config.TICKERS) and all(
         abs(weights[t] - config.WEIGHTS[t]) < 1e-6 for t in config.TICKERS
     )
@@ -279,35 +365,36 @@ def backtest_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
         version = db.get_active_version()
         version_id = version["version_id"]
 
-        if is_default:
+        if is_default and abs(portfolio_value - config.PORTFOLIO_VALUE_INR) < 1e-2:
             baseline = db.get_baseline_backtest(version_id)
             if baseline is not None:
                 return baseline
 
-        cache_key = _canonical_cache_key(version_id, "backtest", weights)
+        cache_key = _canonical_cache_key(version_id, "backtest_v2", weights, portfolio_value)
         cached = db.get_cached_response(cache_key)
         if cached is not None:
             return cached
 
         prices, _ = _prepare_prices_from_db(version, list(weights.keys()))
-        results = _calculate_with_db_classes(prices, weights)
+        results = _calculate_with_db_classes(prices, weights, portfolio_value)
         bt = dashboard.backtest_portfolio(results)
         label = (
             "Stage 4 baseline (original 5-asset portfolio)"
             if is_default
-            else f"Live backtest: {dashboard.describe_allocation(weights, results.names)}"
+            else f"Live backtest: {len(weights)} holding{'s' if len(weights) != 1 else ''}"
+            + (f" ({dashboard.describe_allocation(weights, results.names)})" if len(weights) <= 6 else "")
         )
         payload = serialize_backtest(
             bt,
             label=label,
             is_baseline=is_default,
             names=results.names,
-            portfolio_value=config.PORTFOLIO_VALUE_INR,
+            portfolio_value=portfolio_value,
         )
-        if is_default:
+        if is_default and abs(portfolio_value - config.PORTFOLIO_VALUE_INR) < 1e-2:
             db.save_baseline_backtest(version_id, payload)
         else:
-            db.save_cached_response(cache_key, version_id, "backtest", payload)
+            db.save_cached_response(cache_key, version_id, "backtest_v2", payload)
         return payload
     except db.DatabaseUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -319,11 +406,11 @@ def export_portfolio_endpoint(
     format: Literal["csv", "html", "zip"] = Query(default="csv"),
     includeBacktest: bool = Query(default=False),
 ) -> Response:
-    weights = _validate_and_normalize_weights(req.weights)
+    weights, portfolio_value, _, _ = _resolve_portfolio_inputs(req)
     try:
         version = db.get_active_version()
         prices, prepared = _prepare_prices_from_db(version, list(weights.keys()))
-        results = _calculate_with_db_classes(prices, weights)
+        results = _calculate_with_db_classes(prices, weights, portfolio_value)
 
         if format == "csv":
             csv_text = dashboard_report.build_csv(results)

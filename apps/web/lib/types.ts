@@ -13,6 +13,7 @@ export interface DataStatus {
   sourceNote: string;
   minAssets: number;
   maxAssets: number;
+  capacityNote?: string;
   portfolioValueInr: number;
   defaultRiskFreeRate: number;
   minReturns: number;
@@ -26,12 +27,27 @@ export interface SymbolEntry {
   asset_class: string;
 }
 
+export type PortfolioMode = "percent" | "amount";
+
 export interface Holding {
   ticker: string;
   symbol: string;
   name: string;
   assetClass: string;
   weight: number;
+  amountInr: number;
+  shareOfRisk: number;
+}
+
+export interface ConcentrationMetrics {
+  hhiWeight: number;
+  effectiveNWeight: number | null;
+  hhiRisk: number;
+  effectiveNRisk: number | null;
+  top1Weight: number;
+  top5Weight: number;
+  top10Weight: number;
+  label: "Diversified" | "Moderate" | "Concentrated";
 }
 
 export interface PerformanceRow {
@@ -54,6 +70,7 @@ export interface RiskContributionRow {
   name: string;
   assetClass: string;
   weight: number;
+  amountInr: number;
   volatility: number;
   marginalContribution: number;
   riskContribution: number;
@@ -121,6 +138,7 @@ export interface ScenarioRow {
   portfolioInr: number;
   contributions: Record<string, number>;
   assumptions: Record<string, number>;
+  truncated?: boolean;
 }
 
 export interface RegimeRow {
@@ -132,7 +150,7 @@ export interface RegimeRow {
   worst_day: number;
   best_day: number;
   share_of_days_losing_2_percent: number;
-  average_correlation: number;
+  average_correlation: number | null;
 }
 
 export interface PortfolioPayload {
@@ -143,6 +161,8 @@ export interface PortfolioPayload {
     tradingDays: number;
     provider: string;
     isDefaultPortfolio: boolean;
+    mode: PortfolioMode;
+    holdingCount: number;
     portfolioValueInr: number;
     riskFreeRate: number;
     costBps: number;
@@ -150,11 +170,14 @@ export interface PortfolioPayload {
     models: string[];
     windows: number[];
     confidenceLevels: number[];
+    topChartTickers: string[];
+    warnings: string[];
     dataNotes: string[];
     dataQualitySummary: Record<string, string | number | null>[];
     customAssetLog: Record<string, string | number | null>[];
   };
   holdings: Holding[];
+  concentration: ConcentrationMetrics;
   headline: {
     annualisedReturn: number;
     totalReturn: number;
@@ -167,10 +190,18 @@ export interface PortfolioPayload {
     var99HistoricalInr: number;
     es99Historical: number;
     es99HistoricalInr: number;
+    var95Historical: number;
+    var95HistoricalInr: number;
+    es95Historical: number;
+    es95HistoricalInr: number;
     var99Fhs: number;
     var99FhsInr: number;
     es99Fhs: number;
     es99FhsInr: number;
+    var95Fhs: number;
+    var95FhsInr: number;
+    es95Fhs: number;
+    es95FhsInr: number;
     largestRiskContributor: string;
     largestRiskShare: number;
     sharpe: number | null;
@@ -185,11 +216,15 @@ export interface PortfolioPayload {
     tickers: string[];
     labels: string[];
     matrix: number[][];
+    isTruncated?: boolean;
+    fullCount?: number;
   };
   covariance: {
     tickers: string[];
     labels: string[];
     matrix: number[][];
+    isTruncated?: boolean;
+    fullCount?: number;
   };
   risk: {
     latest: LatestRiskRow[];

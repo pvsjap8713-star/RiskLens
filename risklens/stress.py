@@ -78,8 +78,10 @@ def volatile_days(portfolio_returns: pd.Series, days: int) -> tuple[pd.Series, f
 
 
 def average_correlation(correlation: pd.DataFrame) -> float:
-    """Average over all different pairs of assets."""
+    """Average over all different pairs of assets (NaN when fewer than two assets)."""
     upper = np.triu_indices(len(correlation), k=1)
+    if len(upper[0]) == 0:
+        return float("nan")
     return float(correlation.to_numpy()[upper].mean())
 
 

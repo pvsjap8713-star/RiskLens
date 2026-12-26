@@ -36,13 +36,27 @@ function corrColor(val: number): string {
 export function PerformanceTab({ data, onRefetchWithCost, costLoading }: PerformanceTabProps) {
   const { performance, riskContributions, correlation, wealthSeries, holdings, buyAndHoldSummary, meta, headline } = data;
   const [costBps, setCostBps] = useState(meta.costBps);
+  const [perfQuery, setPerfQuery] = useState("");
   const series = wealthSeries.filter((_, i) => i % 4 === 0 || i === wealthSeries.length - 1);
+  const chartHoldings = (meta.topChartTickers?.length
+    ? meta.topChartTickers.map((t) => holdings.find((h) => h.ticker === t)).filter((h): h is NonNullable<typeof h> => Boolean(h))
+    : holdings.slice(0, 6)
+  );
 
-  const riskCompare = riskContributions.map((r) => ({
-    name: r.name.length > 14 ? r.ticker.replace(".NS", "") : r.name,
-    "Capital weight (%)": Number((r.weight * 100).toFixed(2)),
-    "Risk share (%)": Number((r.shareOfRisk * 100).toFixed(2)),
-  }));
+  const riskCompare = [...riskContributions]
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 12)
+    .map((r) => ({
+      name: r.name.length > 14 ? r.ticker.replace(".NS", "") : r.name,
+      "Capital weight (%)": Number((r.weight * 100).toFixed(2)),
+      "Risk share (%)": Number((r.shareOfRisk * 100).toFixed(2)),
+    }));
+
+  const filteredPerf = performance.filter((row) => {
+    if (!perfQuery.trim() || row.isPortfolio) return true;
+    const q = perfQuery.toLowerCase();
+    return row.name.toLowerCase().includes(q) || row.ticker.toLowerCase().includes(q);
+  });
 
   return (
     <div className="space-y-5">
@@ -70,7 +84,10 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
       {/* Growth of INR 100 */}
       <div className="card p-5">
         <h3 className="text-sm font-semibold text-[#10203c]">Portfolio vs. Individual Assets (INR 100 Invested)</h3>
-        <p className="text-xs text-[var(--muted)] mt-0.5">Historical simple returns, daily rebalancing, dividends reinvested</p>
+        <p className="text-xs text-[var(--muted)] mt-0.5">
+          Historical simple returns, daily rebalancing, dividends reinvested
+          {holdings.length > chartHoldings.length ? ` · Showing top ${chartHoldings.length} of ${holdings.length} holdings by weight` : ""}
+        </p>
         <div className="h-[320px] mt-3">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -80,7 +97,7 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
               <Tooltip labelFormatter={(l) => fmtDate(String(l))} formatter={(v: number) => `INR ${v.toFixed(1)}`} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <Line type="monotone" dataKey="Portfolio" stroke="#10203c" strokeWidth={2.6} dot={false} />
-              {holdings.map((h, i) => (
+              {chartHoldings.map((h, i) => (
                 <Line
                   key={h.ticker}
                   type="monotone"
@@ -120,7 +137,9 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
 
         <div className="card p-5">
           <h3 className="text-sm font-semibold text-[#10203c]">Capital Weight vs. Share of Portfolio Risk</h3>
-          <p className="text-xs text-[var(--muted)] mt-0.5">Euler volatility decomposition (exact sum = 100%)</p>
+          <p className="text-xs text-[var(--muted)] mt-0.5">
+            Euler volatility decomposition (exact sum = 100%{riskContributions.length > 12 ? " · top 12 shown" : ""})
+          </p>
           <div className="h-[260px] mt-3">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={riskCompare} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -141,36 +160,44 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         <div className="card p-5 xl:col-span-5 overflow-x-auto">
           <h3 className="text-sm font-semibold text-[#10203c]">Correlation Matrix</h3>
-          <p className="text-xs text-[var(--muted)] mt-0.5">Full-sample daily return correlation (symmetric, diag = 1.00)</p>
-          <table className="w-full mt-3 text-xs border-separate border-spacing-1">
-            <thead>
-              <tr>
-                <th />
-                {correlation.labels.map((l) => (
-                  <th key={l} className="text-[10.5px] font-semibold text-[var(--muted)] pb-1 px-1 text-center">
-                    {l.split(" ")[0]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {correlation.matrix.map((row, i) => (
-                <tr key={correlation.labels[i]}>
-                  <td className="text-[11px] font-medium text-slate-700 pr-2 whitespace-nowrap">
-                    {correlation.labels[i].split(" ")[0]}
-                  </td>
-                  {row.map((val, j) => (
-                    <td
-                      key={`${i}-${j}`}
-                      className={`text-center py-2 px-1 rounded text-[11px] font-semibold tabular ${corrColor(val)}`}
-                    >
-                      {val.toFixed(2)}
-                    </td>
+          <p className="text-xs text-[var(--muted)] mt-0.5">
+            {correlation.labels.length < 2
+              ? "Single-asset portfolio — pairwise correlations require at least 2 assets."
+              : correlation.isTruncated
+              ? `Top ${correlation.labels.length} of ${correlation.fullCount} holdings by weight (full matrix in ZIP export)`
+              : "Full-sample daily return correlation (symmetric, diag = 1.00)"}
+          </p>
+          {correlation.labels.length >= 2 && (
+            <table className="w-full mt-3 text-xs border-separate border-spacing-1">
+              <thead>
+                <tr>
+                  <th />
+                  {correlation.labels.map((l) => (
+                    <th key={l} className="text-[10px] font-semibold text-[var(--muted)] pb-1 px-0.5 text-center">
+                      {l.split(" ")[0].slice(0, 6)}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {correlation.matrix.map((row, i) => (
+                  <tr key={correlation.labels[i]}>
+                    <td className="text-[10.5px] font-medium text-slate-700 pr-1.5 whitespace-nowrap">
+                      {correlation.labels[i].split(" ")[0].slice(0, 8)}
+                    </td>
+                    {row.map((val, j) => (
+                      <td
+                        key={`${i}-${j}`}
+                        className={`text-center py-1.5 px-0.5 rounded text-[10.5px] font-semibold tabular ${corrColor(val)}`}
+                      >
+                        {val.toFixed(2)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
 
         <div className="card p-5 xl:col-span-7">
@@ -231,7 +258,20 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
 
       {/* Full performance table */}
       <div className="card p-5 overflow-x-auto">
-        <h3 className="text-sm font-semibold text-[#10203c]">Performance &amp; Drawdown Table</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-[#10203c]">
+            Performance &amp; Drawdown Table ({performance.length - 1} holding{performance.length - 1 === 1 ? "" : "s"})
+          </h3>
+          {performance.length > 12 && (
+            <input
+              type="text"
+              value={perfQuery}
+              onChange={(e) => setPerfQuery(e.target.value)}
+              placeholder="Filter assets..."
+              className="rounded-md border border-[var(--border)] px-3 py-1 text-xs w-52"
+            />
+          )}
+        </div>
         <table className="data-table mt-3">
           <thead>
             <tr>
@@ -246,7 +286,7 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
             </tr>
           </thead>
           <tbody>
-            {performance.map((row) => (
+            {filteredPerf.map((row) => (
               <tr key={row.ticker} className={row.isPortfolio ? "bg-blue-50/50 font-semibold" : ""}>
                 <td className="text-slate-900">{row.name}</td>
                 <td className="text-right">{fmtPct(row.totalReturn, 1)}</td>

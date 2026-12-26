@@ -64,6 +64,24 @@ def build_histogram(returns: pd.Series, bins: int = 44) -> list[dict[str, Any]]:
     return out
 
 
+def _concentration_metrics(risk_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    weights = sorted((float(r["weight"] or 0.0) for r in risk_rows), reverse=True)
+    shares = [float(r["shareOfRisk"] or 0.0) for r in risk_rows]
+    hhi_w = sum(w * w for w in weights)
+    hhi_r = sum(s * s for s in shares)
+    label = "Diversified" if hhi_w < 0.15 else ("Moderate" if hhi_w < 0.25 else "Concentrated")
+    return {
+        "hhiWeight": clean_scalar(hhi_w),
+        "effectiveNWeight": clean_scalar(1.0 / hhi_w if hhi_w > 0 else None),
+        "hhiRisk": clean_scalar(hhi_r),
+        "effectiveNRisk": clean_scalar(1.0 / hhi_r if hhi_r > 0 else None),
+        "top1Weight": clean_scalar(weights[0] if weights else 0.0),
+        "top5Weight": clean_scalar(sum(weights[:5])),
+        "top10Weight": clean_scalar(sum(weights[:10])),
+        "label": label,
+    }
+
+
 def serialize_portfolio(
     results: LiveResults,
     *,
@@ -72,6 +90,9 @@ def serialize_portfolio(
     provider: str,
     risk_free_rate: float,
     cost_bps: float,
+    mode: str = "percent",
+    amounts: dict[str, float] | None = None,
+    warnings: list[str] | None = None,
     prepared: PreparedData | None = None,
 ) -> dict[str, Any]:
     names = results.names
@@ -113,8 +134,18 @@ def serialize_portfolio(
     dd_series = analytics.drawdowns(portfolio.wealth["Portfolio"])
 
     # Time series (wealth, drawdown, rebalancing vs buy-and-hold)
+    # Keep full calculation across all holdings & dates; limit chart series columns/points so 100+ holdings stay <4.5MB.
+    top_chart_tickers = sorted(results.weights, key=lambda t: results.weights[t], reverse=True)[:6]
+    idx_all = list(range(len(portfolio.wealth.index)))
+    if len(idx_all) > 750 and len(results.weights) > 8:
+        stride = max(1, len(idx_all) // 600)
+        keep_pos = sorted(set(idx_all[::stride] + [idx_all[-1]]))
+    else:
+        keep_pos = idx_all
+
     wealth_series = []
-    for dt in portfolio.wealth.index:
+    for pos in keep_pos:
+        dt = portfolio.wealth.index[pos]
         point: dict[str, Any] = {
             "date": dt.strftime("%Y-%m-%d"),
             "Portfolio": round(float(portfolio.wealth.loc[dt, "Portfolio"]), 3),
@@ -122,33 +153,44 @@ def serialize_portfolio(
             "rebalanced": round(float(bh_wealth.iloc[:, 0].loc[dt]), 3),
             "buyAndHold": round(float(bh_wealth.iloc[:, 1].loc[dt]), 3),
         }
-        for col in asset_wealth.columns:
+        for col in top_chart_tickers:
             point[col] = round(float(portfolio.wealth.loc[dt, col]), 3)
         wealth_series.append(point)
 
     # Risk contributions
     risk_rows = []
     for ticker, row in portfolio.risk.iterrows():
+        w = float(row["weight"])
         risk_rows.append({
             "ticker": ticker,
             "name": names.get(ticker, ticker),
             "assetClass": results.classes.get(ticker, "Equity"),
-            "weight": clean_scalar(row["weight"]),
+            "weight": clean_scalar(w),
+            "amountInr": clean_scalar(amounts[ticker] if amounts and ticker in amounts else w * results.portfolio_value),
             "volatility": clean_scalar(row["volatility"]),
             "marginalContribution": clean_scalar(row["marginal_contribution"]),
             "riskContribution": clean_scalar(row["risk_contribution"]),
             "shareOfRisk": clean_scalar(row["share_of_risk"]),
         })
 
-    # Correlation & covariance matrices
-    corr_tickers = list(portfolio.correlation.columns)
+    # Correlation & covariance matrices (visual grid capped at Top 15 by weight for 100+ holdings readability & payload size)
+    all_corr_tickers = list(portfolio.correlation.columns)
+    max_matrix_assets = 15
+    if len(all_corr_tickers) > max_matrix_assets:
+        display_tickers = sorted(all_corr_tickers, key=lambda t: results.weights[t], reverse=True)[:max_matrix_assets]
+        matrix_truncated = True
+    else:
+        display_tickers = all_corr_tickers
+        matrix_truncated = False
+    corr_sub = portfolio.correlation.loc[display_tickers, display_tickers]
+    cov_sub = portfolio.covariance.loc[display_tickers, display_tickers]
     corr_matrix = [
-        [clean_scalar(portfolio.correlation.iloc[i, j]) for j in range(len(corr_tickers))]
-        for i in range(len(corr_tickers))
+        [clean_scalar(corr_sub.iloc[i, j]) for j in range(len(display_tickers))]
+        for i in range(len(display_tickers))
     ]
     cov_matrix = [
-        [clean_scalar(portfolio.covariance.iloc[i, j]) for j in range(len(corr_tickers))]
-        for i in range(len(corr_tickers))
+        [clean_scalar(cov_sub.iloc[i, j]) for j in range(len(display_tickers))]
+        for i in range(len(display_tickers))
     ]
 
     # Stage 3 rolling risk (pivot compactly by date/window/confidence for snappy Recharts rendering)
@@ -174,26 +216,27 @@ def serialize_portfolio(
         pts.extend({"date": dt.strftime("%Y-%m-%d"), "value": round(float(v), 2)} for dt, v in val.items())
         crisis_paths[str(c_row.crisis)] = pts
 
-    # Stage 4 crisis contributions
+    # Stage 4 crisis contributions (exact top 10 when > 12 holdings to keep payload compact)
     crisis_contrib = []
+    top_detail_tickers = sorted(results.weights, key=lambda t: results.weights[t], reverse=True)[:10]
     for crisis_name, row in results.crisis_contributions.iterrows():
         entry: dict[str, Any] = {"crisis": str(crisis_name)}
-        for col, val in row.items():
-            entry[names.get(col, col)] = clean_scalar(val)
+        cols = top_detail_tickers if len(results.weights) > 12 else list(row.index)
+        for col in cols:
+            entry[names.get(col, col)] = clean_scalar(row[col])
         crisis_contrib.append(entry)
 
     # Stage 4 hypothetical scenarios
     scenario_rows = []
     for scen_name, row in results.scenarios.iterrows():
+        cols = top_detail_tickers if len(results.weights) > 12 else [c for c in row.index if c != "Portfolio"]
         contribs = {
-            names.get(col, col): clean_scalar(val)
-            for col, val in row.items()
-            if col != "Portfolio"
+            names.get(col, col): clean_scalar(row[col])
+            for col in cols
         }
         assumptions = {
             names.get(col, col): clean_scalar(results.shocks[scen_name][col])
-            for col in row.index
-            if col != "Portfolio"
+            for col in cols
         }
         scenario_rows.append({
             "scenario": str(scen_name),
@@ -201,25 +244,45 @@ def serialize_portfolio(
             "portfolioInr": clean_scalar(float(row["Portfolio"]) * results.portfolio_value),
             "contributions": contribs,
             "assumptions": assumptions,
+            "truncated": len(results.weights) > 12,
         })
 
-    # Regime correlations
+    # Regime correlations (capped at top 15 by weight)
     regime_corrs = {
         regime: {
-            "labels": [names.get(t, t) for t in mat.columns],
-            "matrix": [[clean_scalar(mat.iloc[i, j]) for j in range(len(mat.columns))] for i in range(len(mat.index))],
+            "labels": [names.get(t, t) for t in display_tickers],
+            "matrix": [
+                [clean_scalar(mat.loc[display_tickers[i], display_tickers[j]]) for j in range(len(display_tickers))]
+                for i in range(len(display_tickers))
+            ],
         }
         for regime, mat in results.correlations.items()
     }
 
-    is_default = set(results.weights) == set(config.TICKERS) and all(
-        abs(results.weights[t] - config.WEIGHTS[t]) < 1e-6 for t in config.TICKERS
+    is_default = (
+        set(results.weights) == set(config.TICKERS)
+        and all(abs(results.weights[t] - config.WEIGHTS[t]) < 1e-6 for t in config.TICKERS)
     )
 
+    concentration = _concentration_metrics(risk_rows)
     largest_risk = max(risk_rows, key=lambda r: r["shareOfRisk"] or 0.0)
     headline_window, headline_conf = config.VAR_WINDOWS[0], config.CONFIDENCE_LEVELS[0]
     headline_hist = results.next_day("Historical", headline_window, headline_conf)
     headline_fhs = results.next_day("FHS", headline_window, headline_conf)
+    hist_95 = results.next_day("Historical", headline_window, 0.95)
+    fhs_95 = results.next_day("FHS", headline_window, 0.95)
+    all_warnings = list(warnings or [])
+    if len(results.weights) == 1:
+        all_warnings.append("Single-stock portfolio: no diversification benefit; pairwise correlations are not applicable.")
+    if len(results.weights) > 25:
+        all_warnings.append(
+            f"Large portfolio ({len(results.weights)} holdings): charts show top holdings for readability while all "
+            f"{len(results.weights)} holdings are included in every risk/return calculation and export."
+        )
+    if matrix_truncated:
+        all_warnings.append(
+            f"Correlation/covariance heatmap displays the top {max_matrix_assets} holdings by weight. Full matrix is in the ZIP export."
+        )
 
     return {
         "meta": {
@@ -229,6 +292,8 @@ def serialize_portfolio(
             "tradingDays": int(len(portfolio.returns)),
             "provider": provider,
             "isDefaultPortfolio": is_default,
+            "mode": mode,
+            "holdingCount": int(len(results.weights)),
             "portfolioValueInr": float(results.portfolio_value),
             "riskFreeRate": float(risk_free_rate),
             "costBps": float(cost_bps),
@@ -236,6 +301,8 @@ def serialize_portfolio(
             "models": list(risk_models.MODELS),
             "windows": [int(w) for w in config.VAR_WINDOWS],
             "confidenceLevels": [float(c) for c in config.CONFIDENCE_LEVELS],
+            "topChartTickers": top_chart_tickers,
+            "warnings": all_warnings,
             "dataNotes": dashboard_report.data_notes(prepared),
             "dataQualitySummary": frame_records(prepared.summary) if prepared is not None else [],
             "customAssetLog": frame_records(prepared.log) if prepared is not None and not prepared.log.empty else [],
@@ -247,9 +314,12 @@ def serialize_portfolio(
                 "name": names.get(t, t),
                 "assetClass": results.classes.get(t, "Equity"),
                 "weight": clean_scalar(w),
+                "amountInr": clean_scalar(amounts[t] if amounts and t in amounts else w * results.portfolio_value),
+                "shareOfRisk": clean_scalar(portfolio.risk.loc[t, "share_of_risk"]),
             }
             for t, w in results.weights.items()
         ],
+        "concentration": concentration,
         "headline": {
             "annualisedReturn": perf_rows[0]["annualisedReturn"],
             "totalReturn": perf_rows[0]["totalReturn"],
@@ -262,10 +332,18 @@ def serialize_portfolio(
             "var99HistoricalInr": clean_scalar(headline_hist["var_inr"]),
             "es99Historical": clean_scalar(headline_hist["es"]),
             "es99HistoricalInr": clean_scalar(headline_hist["es_inr"]),
+            "var95Historical": clean_scalar(hist_95["var"]),
+            "var95HistoricalInr": clean_scalar(hist_95["var_inr"]),
+            "es95Historical": clean_scalar(hist_95["es"]),
+            "es95HistoricalInr": clean_scalar(hist_95["es_inr"]),
             "var99Fhs": clean_scalar(headline_fhs["var"]),
             "var99FhsInr": clean_scalar(headline_fhs["var_inr"]),
             "es99Fhs": clean_scalar(headline_fhs["es"]),
             "es99FhsInr": clean_scalar(headline_fhs["es_inr"]),
+            "var95Fhs": clean_scalar(fhs_95["var"]),
+            "var95FhsInr": clean_scalar(fhs_95["var_inr"]),
+            "es95Fhs": clean_scalar(fhs_95["es"]),
+            "es95FhsInr": clean_scalar(fhs_95["es_inr"]),
             "largestRiskContributor": largest_risk["name"],
             "largestRiskShare": largest_risk["shareOfRisk"],
             "sharpe": clean_scalar(risk_adjusted["sharpe"]),
@@ -277,14 +355,18 @@ def serialize_portfolio(
         "buyAndHoldSummary": frame_records(bh_summary),
         "wealthSeries": wealth_series,
         "correlation": {
-            "tickers": corr_tickers,
-            "labels": [names.get(t, t) for t in corr_tickers],
+            "tickers": display_tickers,
+            "labels": [names.get(t, t) for t in display_tickers],
             "matrix": corr_matrix,
+            "isTruncated": matrix_truncated,
+            "fullCount": len(all_corr_tickers),
         },
         "covariance": {
-            "tickers": corr_tickers,
-            "labels": [names.get(t, t) for t in corr_tickers],
+            "tickers": display_tickers,
+            "labels": [names.get(t, t) for t in display_tickers],
             "matrix": cov_matrix,
+            "isTruncated": matrix_truncated,
+            "fullCount": len(all_corr_tickers),
         },
         "risk": {
             "latest": frame_records(risk.latest),

@@ -74,12 +74,20 @@ def allocation_total(percentages: dict[str, float | None]) -> float:
     return sum(value or 0.0 for value in percentages.values())
 
 
-def allocation_problem(percentages: dict[str, float | None], names: dict[str, str]) -> str | None:
+def allocation_problem(
+    percentages: dict[str, float | None],
+    names: dict[str, str],
+    *,
+    min_assets: int | None = None,
+    max_assets: int | None = None,
+) -> str | None:
     """Explain what is wrong with an allocation, or return None if it is usable."""
-    if len(percentages) < config.MIN_ASSETS:
-        return f"Choose at least {config.MIN_ASSETS} assets."
-    if len(percentages) > config.MAX_ASSETS:
-        return f"Choose at most {config.MAX_ASSETS} assets."
+    min_n = config.MIN_ASSETS if min_assets is None else min_assets
+    max_n = config.MAX_ASSETS if max_assets is None else max_assets
+    if len(percentages) < min_n:
+        return f"Choose at least {min_n} asset{'s' if min_n != 1 else ''}."
+    if len(percentages) > max_n:
+        return f"Choose at most {max_n} assets."
     for ticker, value in percentages.items():
         if value is None or value != value:  # empty, or not a number
             return f"Enter a percentage for {names.get(ticker, ticker)}. Use 0 to leave it out."
@@ -142,13 +150,16 @@ def covered_crises(first_date: pd.Timestamp) -> dict[str, tuple[str, str, str]]:
     return {name: period for name, period in config.CRISIS_PERIODS.items() if pd.Timestamp(period[0]) >= first_date}
 
 
-def calculate(prices: pd.DataFrame, weights: dict[str, float]) -> LiveResults:
+def calculate(prices: pd.DataFrame, weights: dict[str, float], *, portfolio_value: float | None = None) -> LiveResults:
     """Recalculate history, next-day risk and stress tests with the Stage 2, 3 and 4 functions."""
+    value_inr = float(config.PORTFOLIO_VALUE_INR if portfolio_value is None else portfolio_value)
+    if not (value_inr > 0):
+        raise ValueError("Portfolio value must be greater than zero.")
     portfolio = analyse_portfolio(prices, weights, config.TRADING_DAYS_PER_YEAR)
     returns = portfolio.returns
     risk = analyse_risk(
         returns["Portfolio"], config.VAR_WINDOWS, config.CONFIDENCE_LEVELS, config.EWMA_LAMBDA,
-        config.PORTFOLIO_VALUE_INR,
+        value_inr,
     )
     periods = covered_crises(prices.index[0])
     if not periods:
@@ -166,7 +177,7 @@ def calculate(prices: pd.DataFrame, weights: dict[str, float]) -> LiveResults:
         scenarios=stress.hypothetical_losses(shocks, portfolio.weights),
         shocks=shocks, regimes=regimes, correlations=correlations, volatile=volatile,
         threshold=threshold, latest_var=float(headline["var"].iloc[0]),
-        portfolio_value=config.PORTFOLIO_VALUE_INR,
+        portfolio_value=value_inr,
         names=display_names(list(prices.columns)),
         classes={ticker: asset_class(ticker) for ticker in prices.columns},
     )

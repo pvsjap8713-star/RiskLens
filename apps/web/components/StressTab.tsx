@@ -157,6 +157,9 @@ export function StressTab({ data }: StressTabProps) {
                           {name.split(" ")[0]}: <strong>{fmtPct(shock, 0, true)}</strong>
                         </span>
                       ))}
+                      {s.truncated && (
+                        <span className="text-[10.5px] italic text-slate-500">Top 10 shown; impact covers all holdings</span>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -192,7 +195,9 @@ export function StressTab({ data }: StressTabProps) {
                   <td className="text-right">{r.days.toLocaleString("en-IN")}</td>
                   <td className="text-right">{fmtPct(r.share_of_days, 1)}</td>
                   <td className="text-right">{fmtPct(r.daily_volatility, 2)}</td>
-                  <td className="text-right font-semibold text-[#1b64be]">{r.average_correlation.toFixed(2)}</td>
+                  <td className="text-right font-semibold text-[#1b64be]">
+                    {r.average_correlation !== null ? r.average_correlation.toFixed(2) : "N/A"}
+                  </td>
                   <td className="text-right">{fmtPct(r.share_of_days_losing_2_percent, 1)}</td>
                   <td className="text-right text-red-700">{fmtPct(r.worst_day, 2)}</td>
                 </tr>

@@ -2,17 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { Download, FileText, Archive, Table2 } from "lucide-react";
-import type { CleaningLogEntry, DataStatus, PortfolioPayload } from "@/lib/types";
+import type { CleaningLogEntry, DataStatus, PortfolioMode, PortfolioPayload } from "@/lib/types";
 import { fmtDate } from "@/lib/format";
 
 interface MethodTabProps {
   data: PortfolioPayload;
   status: DataStatus | null;
+  appliedMode: PortfolioMode;
   appliedWeightsPct: Record<string, number>;
+  appliedAmountsInr: Record<string, number>;
+  appliedPortfolioValue: number;
   riskFreeRate: number;
 }
 
-export function MethodTab({ data, status, appliedWeightsPct, riskFreeRate }: MethodTabProps) {
+export function MethodTab({
+  data,
+  status,
+  appliedMode,
+  appliedWeightsPct,
+  appliedAmountsInr,
+  appliedPortfolioValue,
+  riskFreeRate,
+}: MethodTabProps) {
   const [log, setLog] = useState<CleaningLogEntry[]>([]);
   const [logFilter, setLogFilter] = useState("");
   const [downloading, setDownloading] = useState<string | null>(null);
@@ -43,11 +54,17 @@ export function MethodTab({ data, status, appliedWeightsPct, riskFreeRate }: Met
       const res = await fetch(`/api/v1/portfolio/export?format=${format}&includeBacktest=${format === "zip"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          weights: appliedWeightsPct,
-          riskFreeRate,
-          costBps: data.meta.costBps,
-        }),
+        body: JSON.stringify(
+          appliedMode === "amount"
+            ? { mode: "amount", amounts: appliedAmountsInr, riskFreeRate, costBps: data.meta.costBps }
+            : {
+                mode: "percent",
+                weights: appliedWeightsPct,
+                portfolioValueInr: appliedPortfolioValue,
+                riskFreeRate,
+                costBps: data.meta.costBps,
+              },
+        ),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: `Export failed (${res.status})` }));

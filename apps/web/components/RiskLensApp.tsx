@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { LayoutDashboard, TrendingUp, ShieldAlert, Zap, CheckCircle2, BookOpen } from "lucide-react";
-import type { BacktestPayload, DataStatus, PortfolioPayload, SymbolEntry, TabId } from "@/lib/types";
+import { LayoutDashboard, TrendingUp, ShieldAlert, Zap, CheckCircle2, BookOpen, AlertTriangle } from "lucide-react";
+import type { BacktestPayload, DataStatus, PortfolioMode, PortfolioPayload, SymbolEntry, TabId } from "@/lib/types";
+import { fmtInr } from "@/lib/format";
 import { Sidebar } from "./Sidebar";
 import { OverviewTab } from "./OverviewTab";
 import { PerformanceTab } from "./PerformanceTab";
@@ -29,24 +30,26 @@ function equalPct(tickers: string[]): Record<string, number> {
   return out;
 }
 
-function sameDraft(
-  draft: Record<string, number>,
-  applied: Record<string, number>,
-  draftRfPct: number,
-  appliedRfDec: number,
-): boolean {
-  const dk = Object.keys(draft);
-  const ak = Object.keys(applied);
-  if (dk.length !== ak.length) return false;
-  if (Math.abs(draftRfPct / 100 - appliedRfDec) > 1e-6) return false;
-  return dk.every((k) => k in applied && Number.isFinite(draft[k]) && Math.abs(draft[k] - applied[k]) < 1e-4);
+function sameMap(a: Record<string, number>, b: Record<string, number>, tol = 1e-3): boolean {
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  if (ak.length !== bk.length) return false;
+  return ak.every((k) => k in b && Number.isFinite(a[k]) && Math.abs(a[k] - b[k]) <= tol);
 }
 
 export function RiskLensApp() {
   const [status, setStatus] = useState<DataStatus | null>(null);
+  const [mode, setMode] = useState<PortfolioMode>("percent");
+  const [appliedMode, setAppliedMode] = useState<PortfolioMode>("percent");
+
   const [draftWeights, setDraftWeights] = useState<Record<string, number>>({});
-  const [draftNames, setDraftNames] = useState<Record<string, string>>({});
   const [appliedWeights, setAppliedWeights] = useState<Record<string, number>>({});
+  const [draftAmounts, setDraftAmounts] = useState<Record<string, number>>({});
+  const [appliedAmounts, setAppliedAmounts] = useState<Record<string, number>>({});
+  const [draftPortfolioValue, setDraftPortfolioValue] = useState(1_000_000);
+  const [appliedPortfolioValue, setAppliedPortfolioValue] = useState(1_000_000);
+  const [draftNames, setDraftNames] = useState<Record<string, string>>({});
+
   const [riskFreePct, setRiskFreePct] = useState(6.5);
   const [appliedRf, setAppliedRf] = useState(0.065);
 
@@ -61,39 +64,75 @@ export function RiskLensApp() {
   const [btError, setBtError] = useState<string | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
 
-  const fetchAnalysis = useCallback(async (weightsPct: Record<string, number>, rfDecimal: number, costBps = 0) => {
-    const res = await fetch("/api/v1/portfolio/analyse", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ weights: weightsPct, riskFreeRate: rfDecimal, costBps }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: `API error ${res.status}` }));
-      throw new Error(err.detail || "Failed to calculate portfolio.");
-    }
-    return (await res.json()) as PortfolioPayload;
-  }, []);
+  const buildRequestBody = useCallback(
+    (
+      reqMode: PortfolioMode,
+      weightsPct: Record<string, number>,
+      amountsInr: Record<string, number>,
+      pvInr: number,
+      rfDecimal: number,
+      costBps = 0,
+    ) => {
+      if (reqMode === "amount") {
+        return { mode: "amount" as const, amounts: amountsInr, riskFreeRate: rfDecimal, costBps };
+      }
+      return {
+        mode: "percent" as const,
+        weights: weightsPct,
+        portfolioValueInr: pvInr,
+        riskFreeRate: rfDecimal,
+        costBps,
+      };
+    },
+    [],
+  );
 
-  const fetchBacktest = useCallback(async (weightsPct: Record<string, number>) => {
-    setBtLoading(true);
-    setBtError(null);
-    try {
-      const res = await fetch("/api/v1/portfolio/backtest", {
+  const fetchAnalysis = useCallback(
+    async (
+      reqMode: PortfolioMode,
+      weightsPct: Record<string, number>,
+      amountsInr: Record<string, number>,
+      pvInr: number,
+      rfDecimal: number,
+      costBps = 0,
+    ) => {
+      const res = await fetch("/api/v1/portfolio/analyse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ weights: weightsPct }),
+        body: JSON.stringify(buildRequestBody(reqMode, weightsPct, amountsInr, pvInr, rfDecimal, costBps)),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: `API error ${res.status}` }));
-        throw new Error(err.detail || "Backtest failed.");
+        throw new Error(err.detail || "Failed to calculate portfolio.");
       }
-      setBacktest((await res.json()) as BacktestPayload);
-    } catch (err) {
-      setBtError(err instanceof Error ? err.message : "Backtest failed.");
-    } finally {
-      setBtLoading(false);
-    }
-  }, []);
+      return (await res.json()) as PortfolioPayload;
+    },
+    [buildRequestBody],
+  );
+
+  const fetchBacktest = useCallback(
+    async (reqMode: PortfolioMode, weightsPct: Record<string, number>, amountsInr: Record<string, number>, pvInr: number) => {
+      setBtLoading(true);
+      setBtError(null);
+      try {
+        const res = await fetch("/api/v1/portfolio/backtest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(buildRequestBody(reqMode, weightsPct, amountsInr, pvInr, appliedRf, 0)),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: `API error ${res.status}` }));
+          throw new Error(err.detail || "Backtest failed.");
+        }
+        setBacktest((await res.json()) as BacktestPayload);
+      } catch (err) {
+        setBtError(err instanceof Error ? err.message : "Backtest failed.");
+      } finally {
+        setBtLoading(false);
+      }
+    },
+    [buildRequestBody, appliedRf],
+  );
 
   useEffect(() => {
     async function boot() {
@@ -106,17 +145,24 @@ export function RiskLensApp() {
           throw new Error(err.detail || "Could not load data status.");
         }
         const st = (await res.json()) as DataStatus;
+        const initAmounts: Record<string, number> = {};
+        for (const [tk, pct] of Object.entries(st.defaultWeights)) {
+          initAmounts[tk] = Math.round((pct / 100) * st.portfolioValueInr * 100) / 100;
+        }
         setStatus(st);
         setDraftWeights(st.defaultWeights);
-        setDraftNames(st.displayNames);
         setAppliedWeights(st.defaultWeights);
+        setDraftAmounts(initAmounts);
+        setAppliedAmounts(initAmounts);
+        setDraftPortfolioValue(st.portfolioValueInr);
+        setAppliedPortfolioValue(st.portfolioValueInr);
+        setDraftNames(st.displayNames);
         setRiskFreePct(Number((st.defaultRiskFreeRate * 100).toFixed(2)));
         setAppliedRf(st.defaultRiskFreeRate);
 
-        const analysed = await fetchAnalysis(st.defaultWeights, st.defaultRiskFreeRate, 0);
+        const analysed = await fetchAnalysis("percent", st.defaultWeights, initAmounts, st.portfolioValueInr, st.defaultRiskFreeRate, 0);
         setPortfolio(analysed);
-        // Pre-load verified Stage 4 baseline backtest for default 5-asset portfolio
-        void fetchBacktest(st.defaultWeights);
+        void fetchBacktest("percent", st.defaultWeights, initAmounts, st.portfolioValueInr);
       } catch (err) {
         setBootError(err instanceof Error ? err.message : "Failed to initialize RiskLens API.");
       } finally {
@@ -124,18 +170,70 @@ export function RiskLensApp() {
       }
     }
     void boot();
-  }, [fetchAnalysis, fetchBacktest]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const hasPendingChanges =
-    Object.keys(appliedWeights).length > 0 && !sameDraft(draftWeights, appliedWeights, riskFreePct, appliedRf);
+    portfolio !== null &&
+    (mode !== appliedMode ||
+      Math.abs(riskFreePct / 100 - appliedRf) > 1e-6 ||
+      (mode === "percent"
+        ? !sameMap(draftWeights, appliedWeights) || Math.abs(draftPortfolioValue - appliedPortfolioValue) > 0.01
+        : !sameMap(draftAmounts, appliedAmounts, 0.01)));
+
+  function handleChangeMode(next: PortfolioMode) {
+    if (next === mode) return;
+    setSidebarError(null);
+    if (next === "amount") {
+      // Percent -> Amount: preserve holdings and convert using active portfolio value (fallback ₹10,00,000).
+      const base = Number.isFinite(draftPortfolioValue) && draftPortfolioValue > 0 ? draftPortfolioValue : appliedPortfolioValue;
+      const converted: Record<string, number> = {};
+      for (const [t, pct] of Object.entries(draftWeights)) {
+        converted[t] = Number.isFinite(pct) && pct >= 0 ? Math.round((base * pct) / 100 * 100) / 100 : 0;
+      }
+      setDraftAmounts(converted);
+    } else {
+      // Amount -> Percent: preserve holdings and convert cleanly to exact 100.00% if total > 0.
+      const tickers = Object.keys(draftAmounts);
+      const total = tickers.reduce((acc, t) => acc + (Number.isFinite(draftAmounts[t]) && draftAmounts[t] > 0 ? draftAmounts[t] : 0), 0);
+      const converted: Record<string, number> = {};
+      if (total > 0) {
+        let running = 0;
+        let lastPos = tickers[tickers.length - 1];
+        for (const t of tickers) {
+          const val = Number.isFinite(draftAmounts[t]) && draftAmounts[t] > 0 ? draftAmounts[t] : 0;
+          const pct = Math.round((val / total) * 10000) / 100;
+          converted[t] = pct;
+          running += pct;
+          if (val > 0) lastPos = t;
+        }
+        converted[lastPos] = Math.round((converted[lastPos] + (100 - running)) * 100) / 100;
+        setDraftPortfolioValue(Math.round(total * 100) / 100);
+      } else {
+        for (const t of tickers) converted[t] = 0;
+      }
+      setDraftWeights(converted);
+    }
+    setMode(next);
+  }
 
   function handleChangeWeight(ticker: string, value: number) {
     setDraftWeights((prev) => ({ ...prev, [ticker]: value }));
     setSidebarError(null);
   }
 
+  function handleChangeAmount(ticker: string, value: number) {
+    setDraftAmounts((prev) => ({ ...prev, [ticker]: value }));
+    setSidebarError(null);
+  }
+
   function handleRemoveTicker(ticker: string) {
     setDraftWeights((prev) => {
+      const next = { ...prev };
+      delete next[ticker];
+      return next;
+    });
+    setDraftAmounts((prev) => {
       const next = { ...prev };
       delete next[ticker];
       return next;
@@ -147,17 +245,36 @@ export function RiskLensApp() {
     const tk = `${entry.symbol}.NS`;
     setDraftNames((prev) => ({ ...prev, [tk]: entry.name }));
     setDraftWeights((prev) => ({ ...prev, [tk]: 0 }));
+    setDraftAmounts((prev) => ({ ...prev, [tk]: 0 }));
     setSidebarError(null);
   }
 
   function handleEqualWeights() {
-    setDraftWeights((prev) => equalPct(Object.keys(prev)));
+    if (mode === "amount") {
+      const tickers = Object.keys(draftAmounts);
+      const total = tickers.reduce((acc, t) => acc + (Number.isFinite(draftAmounts[t]) && draftAmounts[t] > 0 ? draftAmounts[t] : 0), 0);
+      const base = total > 0 ? total : draftPortfolioValue > 0 ? draftPortfolioValue : 10_000;
+      const share = Math.round((base / tickers.length) * 100) / 100;
+      const next: Record<string, number> = {};
+      tickers.forEach((t, i) => {
+        next[t] = i === tickers.length - 1 ? Math.round((base - share * (tickers.length - 1)) * 100) / 100 : share;
+      });
+      setDraftAmounts(next);
+    } else {
+      setDraftWeights((prev) => equalPct(Object.keys(prev)));
+    }
     setSidebarError(null);
   }
 
   function handleResetDefault() {
     if (!status) return;
+    const initAmounts: Record<string, number> = {};
+    for (const [tk, pct] of Object.entries(status.defaultWeights)) {
+      initAmounts[tk] = Math.round((pct / 100) * status.portfolioValueInr * 100) / 100;
+    }
     setDraftWeights({ ...status.defaultWeights });
+    setDraftAmounts(initAmounts);
+    setDraftPortfolioValue(status.portfolioValueInr);
     setDraftNames((prev) => ({ ...prev, ...status.displayNames }));
     setRiskFreePct(Number((status.defaultRiskFreeRate * 100).toFixed(2)));
     setSidebarError(null);
@@ -168,14 +285,17 @@ export function RiskLensApp() {
     setLoading(true);
     try {
       const rfDec = riskFreePct / 100;
-      const analysed = await fetchAnalysis(draftWeights, rfDec, portfolio?.meta.costBps ?? 0);
+      const analysed = await fetchAnalysis(mode, draftWeights, draftAmounts, draftPortfolioValue, rfDec, portfolio?.meta.costBps ?? 0);
       setPortfolio(analysed);
+      setAppliedMode(mode);
       setAppliedWeights({ ...draftWeights });
+      setAppliedAmounts({ ...draftAmounts });
+      setAppliedPortfolioValue(analysed.meta.portfolioValueInr);
       setAppliedRf(rfDec);
-      if (analysed.meta.isDefaultPortfolio) {
-        void fetchBacktest(draftWeights);
+      if (analysed.meta.isDefaultPortfolio && Math.abs(analysed.meta.portfolioValueInr - (status?.portfolioValueInr ?? 1_000_000)) < 0.01) {
+        void fetchBacktest(mode, draftWeights, draftAmounts, analysed.meta.portfolioValueInr);
       } else {
-        // Strict isolation: never leave the default baseline attached to a custom portfolio.
+        // Strict isolation: never show the 5-asset baseline for another portfolio or amount.
         setBacktest(null);
         setBtError(null);
       }
@@ -192,7 +312,7 @@ export function RiskLensApp() {
     setCostLoading(true);
     setSidebarError(null);
     try {
-      const analysed = await fetchAnalysis(appliedWeights, appliedRf, bps);
+      const analysed = await fetchAnalysis(appliedMode, appliedWeights, appliedAmounts, appliedPortfolioValue, appliedRf, bps);
       setPortfolio(analysed);
     } catch (err) {
       setSidebarError(err instanceof Error ? err.message : "Failed to update transaction costs.");
@@ -201,17 +321,36 @@ export function RiskLensApp() {
     }
   }
 
+  const activeSummary = portfolio
+    ? portfolio.holdings.length <= 6
+      ? portfolio.holdings.map((h) => `${h.symbol} ${(h.weight * 100).toFixed(0)}%`).join(" · ")
+      : `${portfolio.holdings.length} holdings · Top: ${[...portfolio.holdings]
+          .sort((a, b) => b.weight - a.weight)
+          .slice(0, 3)
+          .map((h) => `${h.symbol} ${(h.weight * 100).toFixed(1)}%`)
+          .join(", ")}`
+    : "";
+
   return (
     <div className="flex flex-col lg:flex-row min-h-screen">
       <Sidebar
         status={status}
+        mode={mode}
         draftWeights={draftWeights}
+        draftAmounts={draftAmounts}
+        draftPortfolioValue={draftPortfolioValue}
         draftNames={draftNames}
         hasPendingChanges={hasPendingChanges}
         riskFreePct={riskFreePct}
         loading={loading}
         error={sidebarError}
+        onChangeMode={handleChangeMode}
         onChangeWeight={handleChangeWeight}
+        onChangeAmount={handleChangeAmount}
+        onChangePortfolioValue={(val) => {
+          setDraftPortfolioValue(val);
+          setSidebarError(null);
+        }}
         onRemoveTicker={handleRemoveTicker}
         onAddSymbol={handleAddSymbol}
         onEqualWeights={handleEqualWeights}
@@ -224,18 +363,19 @@ export function RiskLensApp() {
       />
 
       <main className="flex-1 min-w-0 flex flex-col">
-        {/* Top bar */}
         <header className="bg-white border-b border-[var(--border)] px-6 py-4 sticky top-0 z-20">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-lg font-bold text-[#10203c] tracking-tight">
                 {portfolio?.meta.isDefaultPortfolio === false
-                  ? "Custom Portfolio Risk Analysis"
+                  ? portfolio.holdings.length === 1
+                    ? `Single-Asset Risk Analysis — ${portfolio.holdings[0].symbol}`
+                    : `Custom Portfolio Risk Analysis (${portfolio.holdings.length} holdings)`
                   : "Original 5-Asset Demonstration Portfolio"}
               </h1>
               <p className="text-xs text-[var(--muted)] mt-0.5">
                 {portfolio
-                  ? `${portfolio.holdings.map((h) => `${h.symbol} ${(h.weight * 100).toFixed(0)}%`).join(" · ")} · Snapshot ${portfolio.meta.firstDate} to ${portfolio.meta.dataThrough}`
+                  ? `${activeSummary} · Total ${fmtInr(portfolio.meta.portfolioValueInr)} · ${portfolio.meta.firstDate} to ${portfolio.meta.dataThrough}`
                   : "Loading real validated NSE market data from Neon Postgres..."}
               </p>
             </div>
@@ -255,12 +395,8 @@ export function RiskLensApp() {
           </div>
 
           {hasPendingChanges && portfolio && (
-            <div className="mt-2.5 rounded-md bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
-              <span>
-                <strong>Results below reflect the last applied portfolio:</strong>{" "}
-                {portfolio.holdings.map((h) => `${h.symbol} ${(h.weight * 100).toFixed(0)}%`).join(" · ")}. Pending
-                sidebar edits have not been applied.
-              </span>
+            <div className="mt-2.5 rounded-md bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-900">
+              <strong>Results below reflect the last applied portfolio:</strong> {activeSummary} ({fmtInr(portfolio.meta.portfolioValueInr)}). Pending edits have not been applied.
             </div>
           )}
 
@@ -274,9 +410,7 @@ export function RiskLensApp() {
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                    active
-                      ? "bg-[#10203c] text-white"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    active ? "bg-[#10203c] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -294,17 +428,38 @@ export function RiskLensApp() {
             </div>
           )}
 
+          {portfolio && portfolio.meta.warnings.length > 0 && (
+            <div className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-900 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              <div className="space-y-1">
+                {portfolio.meta.warnings.map((w) => (
+                  <div key={w}>{w}</div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {!portfolio && !bootError && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 animate-pulse">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="card h-[126px] bg-slate-100/80" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 animate-pulse">
+              {[...Array(8)].map((_, i) => (
+                <div key={i} className="card h-[124px] bg-slate-100/80" />
               ))}
             </div>
           )}
 
           {portfolio && (
             <>
-              {activeTab === "overview" && <OverviewTab data={portfolio} />}
+              {activeTab === "overview" && (
+                <OverviewTab
+                  data={portfolio}
+                  mode={mode}
+                  draftWeights={draftWeights}
+                  draftAmounts={draftAmounts}
+                  onChangeWeight={handleChangeWeight}
+                  onChangeAmount={handleChangeAmount}
+                  onRemoveTicker={handleRemoveTicker}
+                />
+              )}
               {activeTab === "performance" && (
                 <PerformanceTab data={portfolio} onRefetchWithCost={handleRefetchCost} costLoading={costLoading} />
               )}
@@ -316,14 +471,17 @@ export function RiskLensApp() {
                   backtest={backtest}
                   loading={btLoading}
                   error={btError}
-                  onRunBacktest={() => void fetchBacktest(appliedWeights)}
+                  onRunBacktest={() => void fetchBacktest(appliedMode, appliedWeights, appliedAmounts, appliedPortfolioValue)}
                 />
               )}
               {activeTab === "method" && (
                 <MethodTab
                   data={portfolio}
                   status={status}
+                  appliedMode={appliedMode}
                   appliedWeightsPct={appliedWeights}
+                  appliedAmountsInr={appliedAmounts}
+                  appliedPortfolioValue={appliedPortfolioValue}
                   riskFreeRate={appliedRf}
                 />
               )}

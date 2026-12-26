@@ -2,17 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { RotateCcw, Plus, X, Scale, Play, Search } from "lucide-react";
-import type { DataStatus, SymbolEntry } from "@/lib/types";
+import type { DataStatus, PortfolioMode, SymbolEntry } from "@/lib/types";
+import { fmtInr } from "@/lib/format";
 
 interface SidebarProps {
   status: DataStatus | null;
+  mode: PortfolioMode;
   draftWeights: Record<string, number>;
+  draftAmounts: Record<string, number>;
+  draftPortfolioValue: number;
   draftNames: Record<string, string>;
   hasPendingChanges: boolean;
   riskFreePct: number;
   loading: boolean;
   error: string | null;
+  onChangeMode: (next: PortfolioMode) => void;
   onChangeWeight: (ticker: string, value: number) => void;
+  onChangeAmount: (ticker: string, value: number) => void;
+  onChangePortfolioValue: (val: number) => void;
   onRemoveTicker: (ticker: string) => void;
   onAddSymbol: (entry: SymbolEntry) => void;
   onEqualWeights: () => void;
@@ -21,15 +28,38 @@ interface SidebarProps {
   onApply: () => void;
 }
 
-function validateDraft(
+export function validatePortfolioDraft(
+  mode: PortfolioMode,
   weights: Record<string, number>,
+  amounts: Record<string, number>,
+  portfolioValue: number,
   names: Record<string, string>,
   minAssets: number,
   maxAssets: number,
 ): string | null {
-  const tickers = Object.keys(weights);
-  if (tickers.length < minAssets) return `Choose at least ${minAssets} assets.`;
-  if (tickers.length > maxAssets) return `Choose at most ${maxAssets} assets.`;
+  const tickers = Object.keys(mode === "amount" ? amounts : weights);
+  if (tickers.length < minAssets) return `Choose at least ${minAssets} asset${minAssets === 1 ? "" : "s"}.`;
+  if (tickers.length > maxAssets) {
+    return `Portfolio exceeds the current server capacity (${maxAssets} holdings). Remove ${tickers.length - maxAssets}.`;
+  }
+
+  if (mode === "amount") {
+    for (const ticker of tickers) {
+      const val = amounts[ticker];
+      const label = names[ticker] ?? ticker.replace(".NS", "");
+      if (!Number.isFinite(val)) return `Enter a valid rupee amount for ${label}. Use 0 to leave it out.`;
+      if (val < 0) return `Amount for ${label} cannot be negative.`;
+    }
+    const total = tickers.reduce((acc, t) => acc + amounts[t], 0);
+    if (!Number.isFinite(total) || total <= 0) {
+      return "Total investment must be greater than INR 0.";
+    }
+    return null;
+  }
+
+  if (!Number.isFinite(portfolioValue) || portfolioValue <= 0) {
+    return "Portfolio value must be greater than INR 0.";
+  }
   for (const ticker of tickers) {
     const val = weights[ticker];
     const label = names[ticker] ?? ticker.replace(".NS", "");
@@ -47,13 +77,19 @@ function validateDraft(
 
 export function Sidebar({
   status,
+  mode,
   draftWeights,
+  draftAmounts,
+  draftPortfolioValue,
   draftNames,
   hasPendingChanges,
   riskFreePct,
   loading,
   error,
+  onChangeMode,
   onChangeWeight,
+  onChangeAmount,
+  onChangePortfolioValue,
   onRemoveTicker,
   onAddSymbol,
   onEqualWeights,
@@ -62,24 +98,41 @@ export function Sidebar({
   onApply,
 }: SidebarProps) {
   const [query, setQuery] = useState("");
+  const [holdingsFilter, setHoldingsFilter] = useState("");
   const [matches, setMatches] = useState<SymbolEntry[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
-  const tickers = Object.keys(draftWeights);
-  const total = tickers.reduce((acc, t) => acc + (Number.isFinite(draftWeights[t]) ? draftWeights[t] : 0), 0);
-  const maxAssets = status?.maxAssets ?? 7;
-  const minAssets = status?.minAssets ?? 2;
-  const draftValidationError = validateDraft(draftWeights, draftNames, minAssets, maxAssets);
-  const sumValid = draftValidationError === null;
-  const canApply = !loading && draftValidationError === null;
+  const tickers = Object.keys(mode === "amount" ? draftAmounts : draftWeights);
+  const minAssets = status?.minAssets ?? 1;
+  const maxAssets = status?.maxAssets ?? 150;
+  const totalPct = tickers.reduce((acc, t) => acc + (Number.isFinite(draftWeights[t]) ? draftWeights[t] : 0), 0);
+  const totalInr = tickers.reduce((acc, t) => acc + (Number.isFinite(draftAmounts[t]) ? draftAmounts[t] : 0), 0);
+
+  const draftValidationError = validatePortfolioDraft(
+    mode,
+    draftWeights,
+    draftAmounts,
+    draftPortfolioValue,
+    draftNames,
+    minAssets,
+    maxAssets,
+  );
+  const isValid = draftValidationError === null;
+  const canApply = !loading && isValid;
+
+  const filteredTickers = tickers.filter((t) => {
+    if (!holdingsFilter.trim()) return true;
+    const q = holdingsFilter.toLowerCase();
+    return t.toLowerCase().includes(q) || (draftNames[t] ?? "").toLowerCase().includes(q);
+  });
 
   useEffect(() => {
     if (!searchOpen) return;
     const handle = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`/api/v1/symbols?q=${encodeURIComponent(query)}&limit=12`);
+        const res = await fetch(`/api/v1/symbols?q=${encodeURIComponent(query)}&limit=15`);
         if (res.ok) {
           const data = await res.json();
           setMatches(data.symbols ?? []);
@@ -94,7 +147,7 @@ export function Sidebar({
   }, [query, searchOpen]);
 
   return (
-    <aside className="w-full lg:w-[292px] lg:shrink-0 bg-[#10203c] text-white lg:min-h-screen flex flex-col border-r border-[#1b3158]">
+    <aside className="w-full lg:w-[304px] lg:shrink-0 bg-[#10203c] text-white lg:min-h-screen flex flex-col border-r border-[#1b3158]">
       <div className="px-5 pt-5 pb-4 border-b border-white/10">
         <div className="flex items-center gap-2.5">
           <div className="h-8 w-8 rounded-lg bg-[#1b64be] flex items-center justify-center font-bold text-sm tracking-tight">
@@ -113,11 +166,38 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="p-4 flex-1 flex flex-col gap-4 overflow-y-auto">
+      <div className="p-4 flex-1 flex flex-col gap-3.5 overflow-y-auto">
+        {/* Mode Switcher */}
+        <div>
+          <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+            Portfolio Input Mode
+          </span>
+          <div className="grid grid-cols-2 rounded-md bg-white/10 p-0.5 border border-white/15">
+            <button
+              type="button"
+              onClick={() => onChangeMode("percent")}
+              className={`rounded py-1.5 text-xs font-semibold transition cursor-pointer ${
+                mode === "percent" ? "bg-[#1b64be] text-white shadow-sm" : "text-slate-300 hover:text-white"
+              }`}
+            >
+              % Percentage
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeMode("amount")}
+              className={`rounded py-1.5 text-xs font-semibold transition cursor-pointer ${
+                mode === "amount" ? "bg-[#1b64be] text-white shadow-sm" : "text-slate-300 hover:text-white"
+              }`}
+            >
+              ₹ Amount-Wise
+            </button>
+          </div>
+        </div>
+
         {/* Search & Add NSE symbol */}
         <div>
           <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-            Add NSE Stock / ETF ({tickers.length}/{maxAssets})
+            Add NSE Stock / ETF ({tickers.length} selected)
           </label>
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
@@ -129,7 +209,7 @@ export function Sidebar({
                 setQuery(e.target.value);
                 setSearchOpen(true);
               }}
-              placeholder="Search INFY, NIFTYBEES..."
+              placeholder="Search INFY, ITC, NIFTYBEES..."
               className="w-full rounded-md bg-white/10 border border-white/15 pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
             />
             {searchOpen && (
@@ -142,7 +222,7 @@ export function Sidebar({
                 </div>
                 {matches.map((entry) => {
                   const tk = `${entry.symbol}.NS`;
-                  const exists = tk in draftWeights;
+                  const exists = mode === "amount" ? tk in draftAmounts : tk in draftWeights;
                   const disabled = exists || tickers.length >= maxAssets;
                   return (
                     <button
@@ -172,37 +252,98 @@ export function Sidebar({
               </div>
             )}
           </div>
+          {tickers.length > 25 && (
+            <p className="text-[10px] text-amber-200 mt-1">
+              Large portfolio ({tickers.length}): uncached stocks fetch sequentially; charts show top holdings.
+            </p>
+          )}
         </div>
 
-        {/* Holdings weights */}
+        {/* Optional total portfolio value in Percent mode */}
+        {mode === "percent" ? (
+          <div>
+            <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">
+              <span>Portfolio Value (₹)</span>
+              <span className="text-[10px] font-normal normal-case text-slate-400">
+                {Number.isFinite(draftPortfolioValue) && draftPortfolioValue > 0 ? fmtInr(draftPortfolioValue) : "—"}
+              </span>
+            </label>
+            <input
+              type="number"
+              min={1}
+              step={1000}
+              aria-label="Portfolio value in rupees"
+              value={Number.isFinite(draftPortfolioValue) ? draftPortfolioValue : ""}
+              onChange={(e) => onChangePortfolioValue(e.target.value === "" ? NaN : Number(e.target.value))}
+              className="w-full rounded-md bg-white/10 border border-white/15 px-3 py-1.5 text-xs text-white tabular focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
+            />
+          </div>
+        ) : (
+          <div className="rounded-md bg-[#1b64be]/25 border border-[#3b82f6]/40 px-3 py-2 flex items-center justify-between">
+            <span className="text-[11px] font-medium text-blue-100">Total Investment</span>
+            <span className="text-sm font-bold text-white tabular">
+              {Number.isFinite(totalInr) && totalInr >= 0 ? fmtInr(totalInr) : "Invalid"}
+            </span>
+          </div>
+        )}
+
+        {/* Holdings list */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-              Allocation (%)
+              {mode === "amount" ? "Amount Invested (₹)" : "Allocation (%)"}
             </span>
-            <span className={`text-[11px] font-semibold tabular ${sumValid ? "text-emerald-300" : "text-amber-300"}`}>
-              Total: {total.toFixed(2)}%
+            <span className={`text-[11px] font-semibold tabular ${isValid ? "text-emerald-300" : "text-amber-300"}`}>
+              {mode === "amount" ? `${tickers.length} holding${tickers.length === 1 ? "" : "s"}` : `Total: ${totalPct.toFixed(2)}%`}
             </span>
           </div>
-          <div className="space-y-2">
-            {tickers.map((ticker) => {
+
+          {tickers.length > 8 && (
+            <input
+              type="text"
+              value={holdingsFilter}
+              onChange={(e) => setHoldingsFilter(e.target.value)}
+              placeholder="Filter holdings..."
+              className="w-full mb-2 rounded bg-white/8 border border-white/12 px-2.5 py-1 text-[11px] text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#3b82f6]"
+            />
+          )}
+
+          <div className="space-y-1.5 max-h-[300px] overflow-y-auto pr-0.5">
+            {filteredTickers.map((ticker) => {
               const label = draftNames[ticker] ?? ticker.replace(".NS", "");
+              const amtVal = draftAmounts[ticker];
+              const calcPct = totalInr > 0 && Number.isFinite(amtVal) && amtVal >= 0 ? (amtVal / totalInr) * 100 : 0;
               return (
                 <div key={ticker} className="flex items-center gap-2 bg-white/6 rounded-md px-2.5 py-1.5 border border-white/10">
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-medium text-white truncate">{label}</div>
-                    <div className="text-[10px] text-slate-400 truncate">{ticker.replace(".NS", "")}</div>
+                    <div className="text-[10px] text-slate-400 truncate">
+                      {ticker.replace(".NS", "")}
+                      {mode === "amount" && Number.isFinite(calcPct) ? ` · ${calcPct.toFixed(1)}%` : ""}
+                    </div>
                   </div>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.5}
-                    aria-label={`${label} allocation percentage`}
-                    value={Number.isFinite(draftWeights[ticker]) ? draftWeights[ticker] : ""}
-                    onChange={(e) => onChangeWeight(ticker, e.target.value === "" ? NaN : Number(e.target.value))}
-                    className="w-[68px] rounded bg-white/12 border border-white/15 px-2 py-1 text-right text-xs tabular text-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
-                  />
+                  {mode === "amount" ? (
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      aria-label={`${label} amount in rupees`}
+                      value={Number.isFinite(amtVal) ? amtVal : ""}
+                      onChange={(e) => onChangeAmount(ticker, e.target.value === "" ? NaN : Number(e.target.value))}
+                      className="w-[82px] rounded bg-white/12 border border-white/15 px-2 py-1 text-right text-xs tabular text-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                    />
+                  ) : (
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={0.5}
+                      aria-label={`${label} allocation percentage`}
+                      value={Number.isFinite(draftWeights[ticker]) ? draftWeights[ticker] : ""}
+                      onChange={(e) => onChangeWeight(ticker, e.target.value === "" ? NaN : Number(e.target.value))}
+                      className="w-[68px] rounded bg-white/12 border border-white/15 px-2 py-1 text-right text-xs tabular text-white focus:outline-none focus:ring-2 focus:ring-[#3b82f6]"
+                    />
+                  )}
                   <button
                     type="button"
                     disabled={tickers.length <= minAssets}
@@ -215,12 +356,15 @@ export function Sidebar({
                 </div>
               );
             })}
+            {filteredTickers.length === 0 && (
+              <div className="text-[11px] text-slate-400 px-2 py-2">No holdings match filter.</div>
+            )}
           </div>
         </div>
 
         {/* Risk-free rate */}
         <div>
-          <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+          <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">
             <span>Risk-free rate (% p.a.)</span>
             <span className="text-[10px] font-normal normal-case text-slate-400">Sharpe / Sortino</span>
           </label>
@@ -240,14 +384,14 @@ export function Sidebar({
           <button
             type="button"
             onClick={onEqualWeights}
-            className="flex items-center justify-center gap-1.5 rounded-md bg-white/10 hover:bg-white/16 border border-white/15 px-2.5 py-1.5 text-[11px] font-medium transition"
+            className="flex items-center justify-center gap-1.5 rounded-md bg-white/10 hover:bg-white/16 border border-white/15 px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer"
           >
-            <Scale className="w-3.5 h-3.5" /> Equal weights
+            <Scale className="w-3.5 h-3.5" /> Equal split
           </button>
           <button
             type="button"
             onClick={onResetDefault}
-            className="flex items-center justify-center gap-1.5 rounded-md bg-white/10 hover:bg-white/16 border border-white/15 px-2.5 py-1.5 text-[11px] font-medium transition"
+            className="flex items-center justify-center gap-1.5 rounded-md bg-white/10 hover:bg-white/16 border border-white/15 px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Original 5
           </button>
@@ -256,7 +400,7 @@ export function Sidebar({
         {hasPendingChanges && (
           <div className="rounded-md bg-amber-400/18 border border-amber-300/40 px-3 py-2 text-[11px] text-amber-100 leading-relaxed">
             <strong className="text-amber-200">Pending edits</strong> — charts still show your last applied portfolio
-            until you click <strong>Apply Portfolio</strong>.
+            until you click <strong>Analyse Portfolio</strong>.
           </div>
         )}
 
@@ -282,16 +426,19 @@ export function Sidebar({
           type="button"
           onClick={onApply}
           disabled={!canApply}
-          title={draftValidationError ?? (loading ? "Calculating portfolio..." : "Apply edited portfolio")}
+          title={draftValidationError ?? (loading ? "Calculating portfolio..." : "Analyse edited portfolio")}
           className="w-full flex items-center justify-center gap-2 rounded-md bg-[#1b64be] hover:bg-[#2374d6] disabled:bg-slate-600 disabled:text-slate-300 disabled:opacity-75 disabled:cursor-not-allowed px-3 py-2.5 text-xs font-semibold shadow-sm transition cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
-          {loading ? "Calculating..." : "Apply Portfolio"}
+          {loading ? "Calculating..." : "Analyse Portfolio"}
         </button>
 
         <div className="mt-auto pt-3 border-t border-white/10 text-[10.5px] text-slate-300 leading-relaxed">
-          <strong className="text-white">Personal / Educational Demo.</strong> Real Yahoo Finance prices cross-checked with
-          NSE bhavcopy. Not real-time data and not investment advice. Long-only, {minAssets}–{maxAssets} NSE assets.
+          <strong className="text-white">Capital allocation model.</strong>{" "}
+          {mode === "amount"
+            ? "Amount mode converts entered rupees into fixed daily-rebalanced weights — not verified share lots or realised personal returns. "
+            : ""}
+          Yahoo Finance data verified against NSE bhavcopy. Supports 1–{maxAssets} NSE assets per run. Not investment advice.
         </div>
       </div>
     </aside>
