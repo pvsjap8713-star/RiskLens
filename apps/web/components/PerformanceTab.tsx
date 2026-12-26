@@ -1,0 +1,268 @@
+"use client";
+
+import { useState } from "react";
+import {
+  LineChart,
+  Line,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from "recharts";
+import type { PortfolioPayload } from "@/lib/types";
+import { ASSET_COLORS, fmtDate, fmtPct, fmtRatio, shortDateAxis } from "@/lib/format";
+
+interface PerformanceTabProps {
+  data: PortfolioPayload;
+  onRefetchWithCost: (bps: number) => void;
+  costLoading: boolean;
+}
+
+function corrColor(val: number): string {
+  if (val >= 0.999) return "bg-[#10203c] text-white";
+  if (val >= 0.6) return "bg-[#1b64be]/80 text-white";
+  if (val >= 0.35) return "bg-[#1b64be]/35 text-[#10203c]";
+  if (val >= 0.1) return "bg-[#1b64be]/15 text-[#10203c]";
+  if (val > -0.1) return "bg-slate-50 text-slate-700";
+  return "bg-emerald-100 text-emerald-900";
+}
+
+export function PerformanceTab({ data, onRefetchWithCost, costLoading }: PerformanceTabProps) {
+  const { performance, riskContributions, correlation, wealthSeries, holdings, buyAndHoldSummary, meta, headline } = data;
+  const [costBps, setCostBps] = useState(meta.costBps);
+  const series = wealthSeries.filter((_, i) => i % 4 === 0 || i === wealthSeries.length - 1);
+
+  const riskCompare = riskContributions.map((r) => ({
+    name: r.name.length > 14 ? r.ticker.replace(".NS", "") : r.name,
+    "Capital weight (%)": Number((r.weight * 100).toFixed(2)),
+    "Risk share (%)": Number((r.shareOfRisk * 100).toFixed(2)),
+  }));
+
+  return (
+    <div className="space-y-5">
+      {/* Risk-adjusted KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="card p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Sharpe ratio</div>
+          <div className="text-2xl font-bold text-[#10203c] mt-1 tabular">{fmtRatio(headline.sharpe)}</div>
+          <div className="text-[11px] text-[var(--muted)] mt-1">
+            Excess return / volatility at rf = {(meta.riskFreeRate * 100).toFixed(2)}% p.a.
+          </div>
+        </div>
+        <div className="card p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Sortino ratio</div>
+          <div className="text-2xl font-bold text-[#10203c] mt-1 tabular">{fmtRatio(headline.sortino)}</div>
+          <div className="text-[11px] text-[var(--muted)] mt-1">Uses target downside deviation below daily rf</div>
+        </div>
+        <div className="card p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Calmar ratio</div>
+          <div className="text-2xl font-bold text-[#10203c] mt-1 tabular">{fmtRatio(headline.calmar)}</div>
+          <div className="text-[11px] text-[var(--muted)] mt-1">Annualised return / |maximum drawdown|</div>
+        </div>
+      </div>
+
+      {/* Growth of INR 100 */}
+      <div className="card p-5">
+        <h3 className="text-sm font-semibold text-[#10203c]">Portfolio vs. Individual Assets (INR 100 Invested)</h3>
+        <p className="text-xs text-[var(--muted)] mt-0.5">Historical simple returns, daily rebalancing, dividends reinvested</p>
+        <div className="h-[320px] mt-3">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e8edf4" />
+              <XAxis dataKey="date" tickFormatter={shortDateAxis} minTickGap={42} tick={{ fontSize: 11, fill: "#5a6b84" }} />
+              <YAxis tick={{ fontSize: 11, fill: "#5a6b84" }} width={50} />
+              <Tooltip labelFormatter={(l) => fmtDate(String(l))} formatter={(v: number) => `INR ${v.toFixed(1)}`} />
+              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Line type="monotone" dataKey="Portfolio" stroke="#10203c" strokeWidth={2.6} dot={false} />
+              {holdings.map((h, i) => (
+                <Line
+                  key={h.ticker}
+                  type="monotone"
+                  dataKey={h.ticker}
+                  name={h.symbol}
+                  stroke={ASSET_COLORS[(i + 1) % ASSET_COLORS.length]}
+                  strokeWidth={1.3}
+                  strokeOpacity={0.78}
+                  dot={false}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Drawdown + Risk contribution */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div className="card p-5">
+          <h3 className="text-sm font-semibold text-[#10203c]">Portfolio Drawdown</h3>
+          <p className="text-xs text-[var(--muted)] mt-0.5">Percentage drop below prior all-time peak</p>
+          <div className="h-[260px] mt-3">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e8edf4" />
+                <XAxis dataKey="date" tickFormatter={shortDateAxis} minTickGap={42} tick={{ fontSize: 11, fill: "#5a6b84" }} />
+                <YAxis tickFormatter={(v) => `${(v * 100).toFixed(0)}%`} tick={{ fontSize: 11, fill: "#5a6b84" }} width={46} />
+                <Tooltip
+                  labelFormatter={(l) => fmtDate(String(l))}
+                  formatter={(v: number) => [fmtPct(v, 2), "Drawdown"]}
+                />
+                <Area type="monotone" dataKey="drawdown" stroke="#b91c1c" fill="#fecaca" fillOpacity={0.65} strokeWidth={1.7} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="card p-5">
+          <h3 className="text-sm font-semibold text-[#10203c]">Capital Weight vs. Share of Portfolio Risk</h3>
+          <p className="text-xs text-[var(--muted)] mt-0.5">Euler volatility decomposition (exact sum = 100%)</p>
+          <div className="h-[260px] mt-3">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={riskCompare} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e8edf4" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#5a6b84" }} />
+                <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: "#5a6b84" }} width={42} />
+                <Tooltip formatter={(v: number) => `${v.toFixed(2)}%`} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="Capital weight (%)" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Risk share (%)" fill="#1b64be" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Correlation Heatmap & Rebalancing */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        <div className="card p-5 xl:col-span-5 overflow-x-auto">
+          <h3 className="text-sm font-semibold text-[#10203c]">Correlation Matrix</h3>
+          <p className="text-xs text-[var(--muted)] mt-0.5">Full-sample daily return correlation (symmetric, diag = 1.00)</p>
+          <table className="w-full mt-3 text-xs border-separate border-spacing-1">
+            <thead>
+              <tr>
+                <th />
+                {correlation.labels.map((l) => (
+                  <th key={l} className="text-[10.5px] font-semibold text-[var(--muted)] pb-1 px-1 text-center">
+                    {l.split(" ")[0]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {correlation.matrix.map((row, i) => (
+                <tr key={correlation.labels[i]}>
+                  <td className="text-[11px] font-medium text-slate-700 pr-2 whitespace-nowrap">
+                    {correlation.labels[i].split(" ")[0]}
+                  </td>
+                  {row.map((val, j) => (
+                    <td
+                      key={`${i}-${j}`}
+                      className={`text-center py-2 px-1 rounded text-[11px] font-semibold tabular ${corrColor(val)}`}
+                    >
+                      {val.toFixed(2)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="card p-5 xl:col-span-7">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h3 className="text-sm font-semibold text-[#10203c]">Daily Rebalancing vs. Buy-and-Hold</h3>
+              <p className="text-xs text-[var(--muted)] mt-0.5">Impact of resetting weights daily with one-way trading costs</p>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <label className="text-[var(--muted)] whitespace-nowrap">Cost: <strong>{costBps} bps</strong></label>
+              <input
+                type="range"
+                min={0}
+                max={50}
+                step={5}
+                value={costBps}
+                onChange={(e) => setCostBps(Number(e.target.value))}
+                className="w-24 accent-[#1b64be]"
+              />
+              <button
+                type="button"
+                disabled={costLoading}
+                onClick={() => onRefetchWithCost(costBps)}
+                className="rounded bg-[#10203c] text-white px-2.5 py-1 text-[11px] font-medium hover:bg-[#1b3158] disabled:opacity-50"
+              >
+                {costLoading ? "..." : "Update"}
+              </button>
+            </div>
+          </div>
+          <div className="overflow-x-auto mt-3">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Strategy</th>
+                  <th className="text-right">Total</th>
+                  <th className="text-right">Ann. ret</th>
+                  <th className="text-right">Ann. vol</th>
+                  <th className="text-right">Max DD</th>
+                  <th className="text-right">Turnover/yr</th>
+                </tr>
+              </thead>
+              <tbody>
+                {buyAndHoldSummary.map((row) => (
+                  <tr key={String(row.Strategy)}>
+                    <td className="font-medium text-slate-900">{String(row.Strategy)}</td>
+                    <td className="text-right">{fmtPct(Number(row["Total return"]), 1)}</td>
+                    <td className="text-right">{fmtPct(Number(row["Annualised return"]), 1)}</td>
+                    <td className="text-right">{fmtPct(Number(row["Annualised volatility"]), 1)}</td>
+                    <td className="text-right text-red-700">{fmtPct(Number(row["Max drawdown"]), 1)}</td>
+                    <td className="text-right">{fmtPct(Number(row["Annual turnover (one-way)"]), 1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Full performance table */}
+      <div className="card p-5 overflow-x-auto">
+        <h3 className="text-sm font-semibold text-[#10203c]">Performance &amp; Drawdown Table</h3>
+        <table className="data-table mt-3">
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th className="text-right">Total return</th>
+              <th className="text-right">Ann. return</th>
+              <th className="text-right">Ann. vol</th>
+              <th className="text-right">Max DD</th>
+              <th>Peak → Trough</th>
+              <th className="text-right">Best day</th>
+              <th className="text-right">Worst day</th>
+            </tr>
+          </thead>
+          <tbody>
+            {performance.map((row) => (
+              <tr key={row.ticker} className={row.isPortfolio ? "bg-blue-50/50 font-semibold" : ""}>
+                <td className="text-slate-900">{row.name}</td>
+                <td className="text-right">{fmtPct(row.totalReturn, 1)}</td>
+                <td className="text-right">{fmtPct(row.annualisedReturn, 1)}</td>
+                <td className="text-right">{fmtPct(row.annualisedVolatility, 1)}</td>
+                <td className="text-right text-red-700">{fmtPct(row.maxDrawdown, 1)}</td>
+                <td className="text-[var(--muted)] whitespace-nowrap">
+                  {fmtDate(row.drawdownPeak)} → {fmtDate(row.drawdownTrough)}
+                </td>
+                <td className="text-right text-emerald-700">{fmtPct(row.bestDay, 2, true)}</td>
+                <td className="text-right text-red-700">{fmtPct(row.worstDay, 2, true)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

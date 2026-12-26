@@ -4,6 +4,15 @@ __pycache__/
 *.pyc
 .DS_Store
 .env
+.env.*
+!.env.example
+.vercel/
+node_modules/
+.next/
+*.tsbuildinfo
 # Market data stays on your machine: Yahoo data is for personal use, not republishing.
 data/
 outputs/
+
+.vercel
+.env*

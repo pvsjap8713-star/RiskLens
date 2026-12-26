@@ -11,7 +11,6 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
-import yfinance as yf
 
 from risklens.data_provider import get_provider
 from risklens.outputs import publish
@@ -95,12 +94,16 @@ def load_prices(
         def write(folder: Path) -> None:
             new_file = folder / file.name
             prices.to_csv(new_file)
+            provider = get_provider()
             info = request | {
                 "downloaded_at": datetime.now().isoformat(timespec="seconds"),
-                "provider": get_provider().name,
-                "yfinance_version": yf.__version__,
+                "provider": provider.name,
                 "sha256": file_fingerprint(new_file),
             }
+            if provider.name == "Yahoo Finance":
+                import yfinance as yf
+
+                info["yfinance_version"] = yf.__version__
             new_file.with_suffix(".json").write_text(json.dumps(info, indent=2), encoding="utf-8")
             if file.exists():
                 shutil.copy2(file, folder / backup)

@@ -11,7 +11,6 @@ from datetime import date, timedelta
 from typing import Protocol
 
 import pandas as pd
-import yfinance as yf
 
 
 class MarketDataProvider(Protocol):
@@ -34,6 +33,8 @@ class YahooFinanceProvider:
     name = "Yahoo Finance"
 
     def fetch_prices(self, tickers: list[str], start: str, end: str) -> pd.DataFrame:
+        import yfinance as yf
+
         raw = yf.download(
             tickers,
             start=start,
@@ -54,6 +55,8 @@ class YahooFinanceProvider:
         return prices
 
     def fetch_history(self, ticker: str, start: str, end: str) -> pd.DataFrame:
+        import yfinance as yf
+
         raw = yf.download(
             ticker,
             start=start,
