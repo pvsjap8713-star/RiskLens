@@ -1,7 +1,9 @@
 """Official NSE information: the list of symbols, old symbols, and daily closing files."""
 
 import io
+import os
 import re
+import tempfile
 import zipfile
 from functools import lru_cache
 from pathlib import Path
@@ -80,22 +82,34 @@ def read_daily_file(content: bytes) -> pd.DataFrame:
     return table[["symbol", "close", "previous_close"]].astype({"close": float, "previous_close": float})
 
 
+def _nse_cache_file(day: pd.Timestamp) -> Path:
+    """Use config.NSE_FOLDER locally; use /tmp on read-only serverless runtimes like Vercel."""
+    if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        return Path(tempfile.gettempdir()) / "risklens_nse" / f"{day:%Y%m%d}.csv"
+    return config.NSE_FOLDER / f"{day:%Y%m%d}.csv"
+
+
 def official_closes_or_none(day: pd.Timestamp) -> pd.DataFrame | None:
     """Official close and previous close, or None if NSE returned 404 (non-trading day)."""
-    file: Path = config.NSE_FOLDER / f"{day:%Y%m%d}.csv"
-    if not file.exists():
-        try:
-            answer = requests.get(daily_file_url(day), headers=HEADERS, timeout=20)
-            if getattr(answer, "status_code", None) == 404:
-                return None
-            answer.raise_for_status()
-            table = read_daily_file(answer.content)
-        except (requests.RequestException, zipfile.BadZipFile, KeyError, ValueError) as problem:
-            raise NseUnavailable(f"The official NSE file for {day:%d %b %Y} could not be read") from problem
+    file: Path = _nse_cache_file(day)
+    if file.exists():
+        return pd.read_csv(file, keep_default_na=False).set_index("symbol")
+    try:
+        answer = requests.get(daily_file_url(day), headers=HEADERS, timeout=20)
+        if getattr(answer, "status_code", None) == 404:
+            return None
+        answer.raise_for_status()
+        table = read_daily_file(answer.content)
+    except (requests.RequestException, zipfile.BadZipFile, KeyError, ValueError) as problem:
+        raise NseUnavailable(f"The official NSE file for {day:%d %b %Y} could not be read") from problem
+    try:
         file.parent.mkdir(parents=True, exist_ok=True)
         temporary = file.with_suffix(".part")
         table.to_csv(temporary, index=False)
         temporary.replace(file)
+    except OSError:
+        # Read-only deployment filesystem: keep the verified in-memory frame without failing.
+        return table.set_index("symbol")
     return pd.read_csv(file, keep_default_na=False).set_index("symbol")
 
 

@@ -8,6 +8,7 @@ interface SidebarProps {
   status: DataStatus | null;
   draftWeights: Record<string, number>;
   draftNames: Record<string, string>;
+  hasPendingChanges: boolean;
   riskFreePct: number;
   loading: boolean;
   error: string | null;
@@ -20,10 +21,35 @@ interface SidebarProps {
   onApply: () => void;
 }
 
+function validateDraft(
+  weights: Record<string, number>,
+  names: Record<string, string>,
+  minAssets: number,
+  maxAssets: number,
+): string | null {
+  const tickers = Object.keys(weights);
+  if (tickers.length < minAssets) return `Choose at least ${minAssets} assets.`;
+  if (tickers.length > maxAssets) return `Choose at most ${maxAssets} assets.`;
+  for (const ticker of tickers) {
+    const val = weights[ticker];
+    const label = names[ticker] ?? ticker.replace(".NS", "");
+    if (!Number.isFinite(val)) return `Enter a percentage for ${label}. Use 0 to leave it out.`;
+    if (val < 0 || val > 100) return `${label} must be between 0% and 100%.`;
+  }
+  const total = tickers.reduce((acc, t) => acc + weights[t], 0);
+  if (Math.abs(total - 100) > 0.005) {
+    const diff = Math.abs(total - 100);
+    const action = total < 100 ? "Add" : "Remove";
+    return `Total is ${total.toFixed(2)}%, not 100%. ${action} ${diff.toFixed(2)} percentage points.`;
+  }
+  return null;
+}
+
 export function Sidebar({
   status,
   draftWeights,
   draftNames,
+  hasPendingChanges,
   riskFreePct,
   loading,
   error,
@@ -44,7 +70,9 @@ export function Sidebar({
   const total = tickers.reduce((acc, t) => acc + (Number.isFinite(draftWeights[t]) ? draftWeights[t] : 0), 0);
   const maxAssets = status?.maxAssets ?? 7;
   const minAssets = status?.minAssets ?? 2;
-  const sumValid = Math.abs(total - 100) <= 0.005;
+  const draftValidationError = validateDraft(draftWeights, draftNames, minAssets, maxAssets);
+  const sumValid = draftValidationError === null;
+  const canApply = !loading && draftValidationError === null;
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -225,8 +253,27 @@ export function Sidebar({
           </button>
         </div>
 
+        {hasPendingChanges && (
+          <div className="rounded-md bg-amber-400/18 border border-amber-300/40 px-3 py-2 text-[11px] text-amber-100 leading-relaxed">
+            <strong className="text-amber-200">Pending edits</strong> — charts still show your last applied portfolio
+            until you click <strong>Apply Portfolio</strong>.
+          </div>
+        )}
+
+        {draftValidationError && (
+          <div
+            role="alert"
+            className="rounded-md bg-amber-500/20 border border-amber-400/45 px-3 py-2 text-[11px] text-amber-100 leading-relaxed"
+          >
+            {draftValidationError}
+          </div>
+        )}
+
         {error && (
-          <div className="rounded-md bg-red-500/20 border border-red-400/40 px-3 py-2 text-[11px] text-red-100 leading-relaxed">
+          <div
+            role="alert"
+            className="rounded-md bg-red-500/20 border border-red-400/40 px-3 py-2 text-[11px] text-red-100 leading-relaxed"
+          >
             {error}
           </div>
         )}
@@ -234,8 +281,9 @@ export function Sidebar({
         <button
           type="button"
           onClick={onApply}
-          disabled={loading}
-          className="w-full flex items-center justify-center gap-2 rounded-md bg-[#1b64be] hover:bg-[#2374d6] disabled:opacity-60 px-3 py-2.5 text-xs font-semibold shadow-sm transition cursor-pointer"
+          disabled={!canApply}
+          title={draftValidationError ?? (loading ? "Calculating portfolio..." : "Apply edited portfolio")}
+          className="w-full flex items-center justify-center gap-2 rounded-md bg-[#1b64be] hover:bg-[#2374d6] disabled:bg-slate-600 disabled:text-slate-300 disabled:opacity-75 disabled:cursor-not-allowed px-3 py-2.5 text-xs font-semibold shadow-sm transition cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
           {loading ? "Calculating..." : "Apply Portfolio"}

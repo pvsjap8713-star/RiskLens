@@ -69,11 +69,11 @@ class PreparedData:
 # --- Download ---
 
 
-def download_history(ticker: str) -> pd.DataFrame:
+def download_history(ticker: str, end: str | None = None) -> pd.DataFrame:
     """Adjusted closes with dividends and splits, from the active real market-data provider."""
-    end = active_end_date()
+    end_date = end or active_end_date()
     try:
-        return get_provider().fetch_history(ticker, config.START_DATE, end)
+        return get_provider().fetch_history(ticker, config.START_DATE, end_date)
     except Exception as problem:  # providers raise many different error types
         name = ticker.removesuffix(".NS")
         message = str(problem)

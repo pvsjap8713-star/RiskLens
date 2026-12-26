@@ -210,6 +210,30 @@ def get_cached_custom_assets(version_id: str, tickers: list[str]) -> dict[str, d
     return {row["ticker"]: dict(row) for row in rows}
 
 
+def _json_safe(value: Any) -> Any:
+    """Convert NaN/Inf/Timestamps/NumPy scalars into strict RFC 8259 JSON for Postgres JSONB."""
+    import math
+
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v) for v in value]
+    if isinstance(value, pd.Timestamp):
+        return None if pd.isna(value) else value.strftime("%Y-%m-%d")
+    if isinstance(value, float):
+        return None if not math.isfinite(value) else value
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if hasattr(value, "item"):
+        return _json_safe(value.item())
+    return value
+
+
 def save_custom_asset(
     version_id: str,
     ticker: str,
@@ -219,6 +243,8 @@ def save_custom_asset(
     series: pd.Series,
 ) -> None:
     payload = {idx.strftime("%Y-%m-%d"): float(val) for idx, val in series.dropna().items()}
+    safe_warnings = _json_safe(warnings)
+    safe_log = _json_safe(log)
     with connect() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -232,7 +258,14 @@ def save_custom_asset(
                     series = EXCLUDED.series,
                     updated_at = NOW()
                 """,
-                (version_id, ticker, checked, json.dumps(warnings), json.dumps(log, default=str), json.dumps(payload)),
+                (
+                    version_id,
+                    ticker,
+                    checked,
+                    json.dumps(safe_warnings, allow_nan=False),
+                    json.dumps(safe_log, allow_nan=False, default=str),
+                    json.dumps(payload, allow_nan=False),
+                ),
             )
         conn.commit()
 

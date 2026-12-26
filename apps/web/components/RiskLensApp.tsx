@@ -29,6 +29,19 @@ function equalPct(tickers: string[]): Record<string, number> {
   return out;
 }
 
+function sameDraft(
+  draft: Record<string, number>,
+  applied: Record<string, number>,
+  draftRfPct: number,
+  appliedRfDec: number,
+): boolean {
+  const dk = Object.keys(draft);
+  const ak = Object.keys(applied);
+  if (dk.length !== ak.length) return false;
+  if (Math.abs(draftRfPct / 100 - appliedRfDec) > 1e-6) return false;
+  return dk.every((k) => k in applied && Number.isFinite(draft[k]) && Math.abs(draft[k] - applied[k]) < 1e-4);
+}
+
 export function RiskLensApp() {
   const [status, setStatus] = useState<DataStatus | null>(null);
   const [draftWeights, setDraftWeights] = useState<Record<string, number>>({});
@@ -113,8 +126,12 @@ export function RiskLensApp() {
     void boot();
   }, [fetchAnalysis, fetchBacktest]);
 
+  const hasPendingChanges =
+    Object.keys(appliedWeights).length > 0 && !sameDraft(draftWeights, appliedWeights, riskFreePct, appliedRf);
+
   function handleChangeWeight(ticker: string, value: number) {
     setDraftWeights((prev) => ({ ...prev, [ticker]: value }));
+    setSidebarError(null);
   }
 
   function handleRemoveTicker(ticker: string) {
@@ -123,6 +140,7 @@ export function RiskLensApp() {
       delete next[ticker];
       return next;
     });
+    setSidebarError(null);
   }
 
   function handleAddSymbol(entry: SymbolEntry) {
@@ -189,6 +207,7 @@ export function RiskLensApp() {
         status={status}
         draftWeights={draftWeights}
         draftNames={draftNames}
+        hasPendingChanges={hasPendingChanges}
         riskFreePct={riskFreePct}
         loading={loading}
         error={sidebarError}
@@ -197,7 +216,10 @@ export function RiskLensApp() {
         onAddSymbol={handleAddSymbol}
         onEqualWeights={handleEqualWeights}
         onResetDefault={handleResetDefault}
-        onChangeRf={setRiskFreePct}
+        onChangeRf={(pct) => {
+          setRiskFreePct(pct);
+          setSidebarError(null);
+        }}
         onApply={handleApply}
       />
 
@@ -217,7 +239,12 @@ export function RiskLensApp() {
                   : "Loading real validated NSE market data from Neon Postgres..."}
               </p>
             </div>
-            <div className="flex items-center gap-2 text-[11px]">
+            <div className="flex items-center gap-2 text-[11px] flex-wrap">
+              {hasPendingChanges && (
+                <span className="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-1 font-semibold text-amber-900">
+                  Pending edits (not applied)
+                </span>
+              )}
               <span className="rounded-full bg-blue-50 border border-blue-200 px-2.5 py-1 font-medium text-[#1b64be]">
                 {status?.provider ?? "Yahoo Finance"} · NSE-verified
               </span>
@@ -226,6 +253,16 @@ export function RiskLensApp() {
               </span>
             </div>
           </div>
+
+          {hasPendingChanges && portfolio && (
+            <div className="mt-2.5 rounded-md bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>Results below reflect the last applied portfolio:</strong>{" "}
+                {portfolio.holdings.map((h) => `${h.symbol} ${(h.weight * 100).toFixed(0)}%`).join(" · ")}. Pending
+                sidebar edits have not been applied.
+              </span>
+            </div>
+          )}
 
           <nav className="flex gap-1 mt-3 overflow-x-auto pb-0.5">
             {TABS.map((tab) => {

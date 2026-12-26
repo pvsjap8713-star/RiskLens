@@ -131,3 +131,48 @@ def test_auto_verify_leaves_extreme_move_unresolved(monkeypatch):
         raw, existing, {}, large_move_limit=0.20, end_exclusive="2026-12-19"
     )
     assert auto_df.empty and holidays == {}
+
+
+def test_official_closes_survives_readonly_cache_dir(monkeypatch, tmp_path):
+    class OkZip:
+        status_code = 200
+        content = b"fake"
+
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("AWS_LAMBDA_FUNCTION_NAME", raising=False)
+    monkeypatch.setattr(config, "NSE_FOLDER", tmp_path)
+    monkeypatch.setattr(nse_data.requests, "get", lambda *a, **k: OkZip())
+    monkeypatch.setattr(
+        nse_data,
+        "read_daily_file",
+        lambda _: pd.DataFrame({"symbol": ["INFY"], "close": [1500.0], "previous_close": [1490.0]}),
+    )
+
+    def raise_readonly(self, *a, **k):
+        raise OSError(30, "Read-only file system")
+
+    monkeypatch.setattr(nse_data.Path, "mkdir", raise_readonly)
+    table = nse_data.official_closes_or_none(pd.Timestamp("2026-12-18"))
+    assert table is not None and float(table.loc["INFY", "close"]) == 1500.0
+
+
+def test_db_json_safe_converts_nan_inf_and_timestamps():
+    import json
+    from backend.db import _json_safe
+
+    cleaned = _json_safe([
+        {
+            "date": pd.Timestamp("2025-03-18"),
+            "yahoo_price": float("nan"),
+            "price_used": float("inf"),
+            "ok": np.float64(123.5),
+            "count": np.int64(2),
+        }
+    ])
+    encoded = json.dumps(cleaned, allow_nan=False)
+    assert json.loads(encoded) == [
+        {"date": "2025-03-18", "yahoo_price": None, "price_used": None, "ok": 123.5, "count": 2}
+    ]

@@ -7,10 +7,21 @@ an authorised/licensed market-data API provider and select it with RISKLENS_DATA
 """
 
 import os
+import tempfile
 from datetime import date, timedelta
 from typing import Protocol
 
 import pandas as pd
+
+
+def _configure_yfinance_cache(yf) -> None:
+    """Point yfinance's SQLite tz cache at a writable temp dir on serverless platforms."""
+    if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        cache_dir = os.path.join(tempfile.gettempdir(), "py-yfinance")
+        os.makedirs(cache_dir, exist_ok=True)
+        setter = getattr(yf, "set_tz_cache_location", None)
+        if callable(setter):
+            setter(cache_dir)
 
 
 class MarketDataProvider(Protocol):
@@ -35,6 +46,7 @@ class YahooFinanceProvider:
     def fetch_prices(self, tickers: list[str], start: str, end: str) -> pd.DataFrame:
         import yfinance as yf
 
+        _configure_yfinance_cache(yf)
         raw = yf.download(
             tickers,
             start=start,
@@ -57,6 +69,7 @@ class YahooFinanceProvider:
     def fetch_history(self, ticker: str, start: str, end: str) -> pd.DataFrame:
         import yfinance as yf
 
+        _configure_yfinance_cache(yf)
         raw = yf.download(
             ticker,
             start=start,

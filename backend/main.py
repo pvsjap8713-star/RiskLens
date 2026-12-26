@@ -118,7 +118,7 @@ def _prepare_prices_from_db(
 
         # Attempt real Yahoo + NSE verification once; never fabricate data if blocked on cloud IP.
         try:
-            history = custom_data.download_history(ticker)
+            history = custom_data.download_history(ticker, end=version["end_exclusive"].isoformat())
             asset, large = custom_data.check_asset(ticker, history, core_prices.index)
             if not large.empty:
                 dates = ", ".join(f"{d:%d %b %Y} ({m:+.1%})" for d, m in zip(large["date"], large["one_day_move"]))
