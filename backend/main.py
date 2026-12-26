@@ -27,7 +27,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from backend import db
 from backend.serializers import serialize_backtest, serialize_portfolio
-from risklens import config, custom_data, dashboard, dashboard_report, decision_tools
+from risklens import config, custom_data, dashboard, dashboard_report, decision_tools, pdf_report
 from risklens.nse_data import NseUnavailable
 
 app = FastAPI(
@@ -524,14 +524,54 @@ def backtest_portfolio_endpoint(req: PortfolioRequest) -> dict[str, Any]:
 @app.post("/api/v1/portfolio/export")
 def export_portfolio_endpoint(
     req: PortfolioRequest,
-    format: Literal["csv", "html", "zip"] = Query(default="csv"),
+    format: Literal["csv", "html", "zip", "pdf"] = Query(default="csv"),
     includeBacktest: bool = Query(default=False),
 ) -> Response:
-    weights, portfolio_value, _, _ = _resolve_portfolio_inputs(req)
+    weights, portfolio_value, amounts, mode = _resolve_portfolio_inputs(req)
     try:
         version = db.get_active_version()
         prices, prepared = _prepare_prices_from_db(version, list(weights.keys()))
         results = _calculate_with_db_classes(prices, weights, portfolio_value)
+
+        if format == "pdf":
+            bench_series = (
+                prices["NIFTYBEES.NS"]
+                if "NIFTYBEES.NS" in prices.columns
+                else _load_benchmark_series(version["version_id"])
+            )
+            serialized = serialize_portfolio(
+                results,
+                version_id=version["version_id"],
+                data_through=version["end_date"].isoformat(),
+                provider=version["provider"],
+                risk_free_rate=req.riskFreeRate,
+                cost_bps=req.costBps,
+                mode=mode,
+                amounts=amounts,
+                warnings=list(prepared.warnings),
+                prepared=prepared,
+                benchmark_prices=bench_series,
+            )
+            bt_payload = None
+            if includeBacktest:
+                bt_analysis = dashboard.backtest_portfolio(results)
+                is_def = set(weights) == set(config.TICKERS) and all(
+                    abs(weights[t] - config.WEIGHTS[t]) < 1e-6 for t in config.TICKERS
+                )
+                label = (
+                    "Stage 4 baseline (original 5-asset portfolio)"
+                    if is_def
+                    else f"Live backtest: {len(weights)} holding{'s' if len(weights) != 1 else ''}"
+                )
+                bt_payload = serialize_backtest(
+                    bt_analysis, label=label, is_baseline=is_def, names=results.names, portfolio_value=portfolio_value
+                )
+            pdf_bytes = pdf_report.build_pdf_report(serialized, bt_payload)
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={"Content-Disposition": 'attachment; filename="risklens_report.pdf"'},
+            )
 
         if format == "csv":
             csv_text = dashboard_report.build_csv(results)

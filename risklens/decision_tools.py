@@ -164,8 +164,11 @@ def risk_takeaways(
     eff_n = concentration.get("effectiveNWeight")
     top3 = float(concentration.get("top3Weight") or 0.0)
     eff_text = f" (effective N = {eff_n:.1f})" if eff_n else ""
+    conc_word = {"Diversified": "low", "Moderate": "moderate", "Concentrated": "high"}.get(
+        str(concentration.get("label", "Moderate")), "moderate"
+    )
     notes.append(
-        f"Concentration is {concentration.get('label', 'Moderate').lower()}: HHI = {hhi:.2f}{eff_text}, "
+        f"Concentration is {conc_word}: HHI = {hhi:.2f}{eff_text}, "
         f"with the top 3 holdings representing {top3*100:.1f}% of invested capital."
     )
 

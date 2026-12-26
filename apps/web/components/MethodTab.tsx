@@ -65,11 +65,12 @@ export function MethodTab({
     );
   });
 
-  async function downloadExport(format: "csv" | "html" | "zip") {
+  async function downloadExport(format: "csv" | "html" | "zip" | "pdf") {
     setDownloading(format);
     setDlError(null);
     try {
-      const res = await fetch(`/api/v1/portfolio/export?format=${format}&includeBacktest=${format === "zip"}`, {
+      const withBt = format === "zip" || format === "pdf";
+      const res = await fetch(`/api/v1/portfolio/export?format=${format}&includeBacktest=${withBt}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
@@ -93,7 +94,13 @@ export function MethodTab({
       const a = document.createElement("a");
       a.href = url;
       a.download =
-        format === "csv" ? "risklens_summary.csv" : format === "html" ? "risklens_report.html" : "risklens_bundle.zip";
+        format === "csv"
+          ? "risklens_summary.csv"
+          : format === "html"
+          ? "risklens_report.html"
+          : format === "pdf"
+          ? "risklens_report.pdf"
+          : "risklens_bundle.zip";
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -117,6 +124,15 @@ export function MethodTab({
           <button
             type="button"
             disabled={downloading !== null}
+            onClick={() => downloadExport("pdf")}
+            className="inline-flex items-center gap-2 rounded-md bg-[#1b64be] hover:bg-[#2374d6] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+          >
+            <FileText className="w-4 h-4" />
+            {downloading === "pdf" ? "Generating PDF..." : "Branded PDF report"}
+          </button>
+          <button
+            type="button"
+            disabled={downloading !== null}
             onClick={() => downloadExport("html")}
             className="inline-flex items-center gap-2 rounded-md bg-[#10203c] hover:bg-[#1b3158] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
           >
@@ -127,7 +143,7 @@ export function MethodTab({
             type="button"
             disabled={downloading !== null}
             onClick={() => downloadExport("csv")}
-            className="inline-flex items-center gap-2 rounded-md bg-[#1b64be] hover:bg-[#2374d6] disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-white hover:bg-slate-50 disabled:opacity-50 text-[#10203c] px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <Table2 className="w-4 h-4" />
             {downloading === "csv" ? "Building CSV..." : "Summary CSV"}
