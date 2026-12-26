@@ -33,8 +33,11 @@ def _history_from_closes(dates: pd.DatetimeIndex, closes: list[float], splits=No
 def test_bandhanbnk_covid_moves_are_audited_and_accepted():
     registry = custom_data.load_verified_extreme_moves()
     bandhan = registry[registry["ticker"] == "BANDHANBNK.NS"].set_index("date")
+    assert "2018-10-01" in bandhan.index
     assert "2020-03-23" in bandhan.index
     assert "2020-03-26" in bandhan.index
+    assert bandhan.loc["2018-10-01", "verification_result"] == "verified_market_move"
+    assert bandhan.loc["2018-10-01", "recorded_return"] == pytest.approx(-0.200000, abs=1e-4)
     assert bandhan.loc["2020-03-23", "verification_result"] == "verified_market_move"
     assert bandhan.loc["2020-03-26", "verification_result"] == "verified_market_move"
     assert bandhan.loc["2020-03-23", "recorded_return"] == pytest.approx(-0.250216, abs=1e-4)
