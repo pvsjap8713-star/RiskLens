@@ -19,9 +19,9 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.db import connect, init_schema
+from backend.db import connect, init_schema, upsert_verified_extreme_moves
 from backend.serializers import serialize_backtest
-from risklens import config, dashboard
+from risklens import config, custom_data, dashboard
 from risklens.clean_data import load_clean_prices, stage1_inputs
 
 
@@ -220,6 +220,10 @@ def seed() -> None:
         conn.commit()
 
     print(f"Seed complete! Active version: {version_id} ({len(prices)} dates, {prices.index.min():%Y-%m-%d} to {end_date}).")
+    extreme_df = custom_data.load_verified_extreme_moves()
+    if not extreme_df.empty:
+        count = upsert_verified_extreme_moves(extreme_df)
+        print(f"Upserted {count} verified extreme-move audit records.")
 
 
 if __name__ == "__main__":

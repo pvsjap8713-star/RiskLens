@@ -96,3 +96,17 @@ CREATE TABLE IF NOT EXISTS baseline_backtest (
     payload JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS verified_extreme_moves (
+    ticker TEXT NOT NULL,
+    date DATE NOT NULL,
+    recorded_return DOUBLE PRECISION NOT NULL,
+    nse_close DOUBLE PRECISION,
+    nse_prev_close DOUBLE PRECISION,
+    source TEXT NOT NULL,
+    verification_result TEXT NOT NULL,
+    corporate_action_assessment TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    reviewed_at DATE NOT NULL,
+    PRIMARY KEY (ticker, date)
+);

@@ -92,6 +92,7 @@ RAW_FILE = PROJECT_ROOT / "data" / "raw" / "adjusted_close.csv"  # never edited
 CLEAN_FILE = PROJECT_ROOT / "data" / "clean" / "adjusted_close_clean.csv"
 AUTO_VERIFIED_FILE = PROJECT_ROOT / "data" / "clean" / "auto_verified_closes.csv"
 VERIFIED_FILE = PROJECT_ROOT / "reference" / "verified_closes.csv"
+EXTREME_MOVES_FILE = PROJECT_ROOT / "reference" / "verified_extreme_moves.csv"
 REPORT_FILE = PROJECT_ROOT / "outputs" / "data_quality_report.md"
 LOG_FILE = PROJECT_ROOT / "outputs" / "cleaning_log.csv"
 CHART_FILE = PROJECT_ROOT / "outputs" / "rebased_prices.html"

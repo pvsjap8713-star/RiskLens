@@ -38,6 +38,112 @@ MANY_REPEATS = 0.05  # warn when the price is unchanged on more than 5% of days
 # Yahoo's closes were wrong or repeated for all five original assets on these dates.
 SUSPECT_DATES = [pd.Timestamp("2025-03-18"), pd.Timestamp("2025-05-02")]
 LOG_COLUMNS = ["asset", "date", "yahoo_price", "price_used", "treatment", "reason"]
+EXTREME_MOVE_COLUMNS = [
+    "ticker", "date", "recorded_return", "nse_close", "nse_prev_close",
+    "source", "verification_result", "corporate_action_assessment", "notes", "reviewed_at",
+]
+EXTREME_RETURN_TOLERANCE = 0.005  # 0.5% tolerance between stored review return and live feed return
+
+
+def load_verified_extreme_moves(file: Path | None = None) -> pd.DataFrame:
+    """Load the auditable registry of reviewed extreme daily moves (> large_move_limit)."""
+    path = file or config.EXTREME_MOVES_FILE
+    if not path.exists():
+        return pd.DataFrame(columns=EXTREME_MOVE_COLUMNS)
+    table = pd.read_csv(path, keep_default_na=False)
+    if table.empty:
+        return pd.DataFrame(columns=EXTREME_MOVE_COLUMNS)
+    table["date"] = pd.to_datetime(table["date"]).dt.strftime("%Y-%m-%d")
+    table["recorded_return"] = pd.to_numeric(table["recorded_return"], errors="coerce")
+    return table
+
+
+def classify_large_moves(
+    ticker: str,
+    large_moves: pd.DataFrame,
+    registry: pd.DataFrame | None = None,
+) -> tuple[list[dict], list[str], list[str]]:
+    """Classify NSE-matched large moves into verified tail events vs. blocking issues.
+
+    Returns (verified_records, info_messages, blocking_problems).
+    Genuine verified movements are kept untouched for VaR, ES, backtesting and stress tests.
+    """
+    if large_moves is None or large_moves.empty:
+        return [], [], []
+
+    table = load_verified_extreme_moves() if registry is None else registry
+    sym = ticker.removesuffix(".NS")
+    lookup: dict[str, dict] = {}
+    if table is not None and not table.empty:
+        sub = table[table["ticker"] == ticker]
+        for row in sub.to_dict(orient="records"):
+            dt_key = pd.Timestamp(row["date"]).strftime("%Y-%m-%d")
+            lookup[dt_key] = row
+
+    verified_records: list[dict] = []
+    verified_labels: list[str] = []
+    blocking_problems: list[str] = []
+    unresolved_labels: list[str] = []
+
+    for move in large_moves.itertuples():
+        dt_key = pd.Timestamp(move.date).strftime("%Y-%m-%d")
+        ret_val = float(move.one_day_move)
+        entry = lookup.get(dt_key)
+
+        if entry is None:
+            unresolved_labels.append(f"{pd.Timestamp(move.date):%d %b %Y} ({ret_val:+.1%})")
+            continue
+
+        result = str(entry.get("verification_result", "")).strip()
+        recorded = entry.get("recorded_return")
+        if result == "verified_market_move":
+            if recorded is None or not np.isfinite(float(recorded)) or abs(float(recorded) - ret_val) > EXTREME_RETURN_TOLERANCE:
+                blocking_problems.append(
+                    f"{sym}: the move on {pd.Timestamp(move.date):%d %b %Y} ({ret_val:+.1%}) differs from the "
+                    f"independently reviewed return ({float(recorded):+.1%}) and requires re-verification."
+                )
+                continue
+            verified_records.append({
+                "ticker": ticker,
+                "date": dt_key,
+                "recorded_return": ret_val,
+                "nse_close": None if entry.get("nse_close") in ("", None) else float(entry["nse_close"]),
+                "nse_prev_close": None if entry.get("nse_prev_close") in ("", None) else float(entry["nse_prev_close"]),
+                "source": str(entry.get("source", "")),
+                "verification_result": result,
+                "corporate_action_assessment": str(entry.get("corporate_action_assessment", "")),
+                "notes": str(entry.get("notes", "")),
+                "reviewed_at": str(entry.get("reviewed_at", "")),
+            })
+            verified_labels.append(f"{pd.Timestamp(move.date):%d %b %Y}: {ret_val:+.1%}")
+        elif result == "confirmed_corporate_action":
+            blocking_problems.append(
+                f"{sym}: the move on {pd.Timestamp(move.date):%d %b %Y} ({ret_val:+.1%}) is a confirmed corporate-action "
+                f"effect ({entry.get('corporate_action_assessment') or 'unadjusted discontinuity'}) and cannot be treated as a normal return."
+            )
+        elif result == "confirmed_data_error":
+            blocking_problems.append(
+                f"{sym}: the observation on {pd.Timestamp(move.date):%d %b %Y} ({ret_val:+.1%}) is a confirmed data error "
+                f"({entry.get('notes') or 'rejected during review'})."
+            )
+        else:
+            unresolved_labels.append(f"{pd.Timestamp(move.date):%d %b %Y} ({ret_val:+.1%})")
+
+    if unresolved_labels:
+        blocking_problems.append(
+            f"{sym}: large price move(s) matched NSE mechanically but have not yet been independently verified "
+            f"against corporate actions and market records: {', '.join(unresolved_labels)}. "
+            "Remove this asset or add an audited verification record; RiskLens does not ask users to blindly certify exchange data."
+        )
+
+    info_messages: list[str] = []
+    if verified_labels:
+        info_messages.append(
+            f"{sym} experienced unusually large price movement(s) ({', '.join(verified_labels)}). "
+            "These observations have been independently verified against official NSE records and corporate-action "
+            "checks, and are included unchanged in the risk analysis."
+        )
+    return verified_records, info_messages, blocking_problems
 
 
 class DataBlocked(ValueError):

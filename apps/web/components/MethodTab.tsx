@@ -15,6 +15,19 @@ interface MethodTabProps {
   riskFreeRate: number;
 }
 
+interface ExtremeMoveEntry {
+  ticker: string;
+  date: string;
+  recorded_return: number;
+  nse_close: number | null;
+  nse_prev_close: number | null;
+  source: string;
+  verification_result: string;
+  corporate_action_assessment: string;
+  notes: string;
+  reviewed_at: string;
+}
+
 export function MethodTab({
   data,
   status,
@@ -25,6 +38,7 @@ export function MethodTab({
   riskFreeRate,
 }: MethodTabProps) {
   const [log, setLog] = useState<CleaningLogEntry[]>([]);
+  const [extremeMoves, setExtremeMoves] = useState<ExtremeMoveEntry[]>([]);
   const [logFilter, setLogFilter] = useState("");
   const [downloading, setDownloading] = useState<string | null>(null);
   const [dlError, setDlError] = useState<string | null>(null);
@@ -34,6 +48,10 @@ export function MethodTab({
       .then((r) => (r.ok ? r.json() : { entries: [] }))
       .then((j) => setLog(j.entries ?? []))
       .catch(() => setLog([]));
+    fetch("/api/v1/data/verified-extreme-moves")
+      .then((r) => (r.ok ? r.json() : { entries: [] }))
+      .then((j) => setExtremeMoves(j.entries ?? []))
+      .catch(() => setExtremeMoves([]));
   }, [data.meta.versionId]);
 
   const filtered = log.filter((entry) => {
@@ -203,6 +221,59 @@ export function MethodTab({
           </ul>
         </div>
       </div>
+
+      {/* Verified Extreme Market Moves Audit Record */}
+      {extremeMoves.length > 0 && (
+        <div className="card p-5 overflow-x-auto">
+          <h3 className="text-sm font-semibold text-[#10203c]">
+            Verified Extreme Market Moves ({extremeMoves.length} reviewed)
+          </h3>
+          <p className="text-xs text-[var(--muted)] mt-0.5">
+            Moves exceeding 20% in a single day that were independently verified against official NSE Bhavcopy files and
+            corporate-action checks — retained unchanged for VaR, Expected Shortfall, backtesting and stress tests.
+          </p>
+          <table className="data-table mt-3">
+            <thead>
+              <tr>
+                <th>Ticker</th>
+                <th>Date</th>
+                <th className="text-right">Return</th>
+                <th>Status</th>
+                <th>Corporate-action check</th>
+                <th>Reviewed</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              {extremeMoves.map((m) => (
+                <tr key={`${m.ticker}-${m.date}`}>
+                  <td className="font-medium text-slate-900 whitespace-nowrap">{m.ticker.replace(".NS", "")}</td>
+                  <td className="whitespace-nowrap">{fmtDate(m.date)}</td>
+                  <td className={`text-right font-semibold whitespace-nowrap ${m.recorded_return < 0 ? "text-red-700" : "text-emerald-700"}`}>
+                    {(m.recorded_return * 100 >= 0 ? "+" : "") + (m.recorded_return * 100).toFixed(2)}%
+                  </td>
+                  <td>
+                    <span className="inline-block rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-semibold text-[#1b64be] whitespace-nowrap">
+                      {m.verification_result.replaceAll("_", " ")}
+                    </span>
+                  </td>
+                  <td className="text-xs text-[var(--muted)] min-w-[200px]">{m.corporate_action_assessment}</td>
+                  <td className="whitespace-nowrap">{fmtDate(m.reviewed_at)}</td>
+                  <td className="whitespace-nowrap">
+                    {m.source.startsWith("https://") ? (
+                      <a href={m.source} target="_blank" rel="noreferrer" className="text-xs text-[#1b64be] hover:underline">
+                        NSE Bhavcopy
+                      </a>
+                    ) : (
+                      m.source
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* Stage 1b cleaning audit log */}
       <div className="card p-5 overflow-x-auto">

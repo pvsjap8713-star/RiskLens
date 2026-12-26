@@ -316,3 +316,78 @@ def save_baseline_backtest(version_id: str, payload: dict[str, Any]) -> None:
                 (version_id, json.dumps(payload)),
             )
         conn.commit()
+
+
+def load_verified_extreme_moves() -> list[dict[str, Any]]:
+    """Read audited extreme-move reviews from Postgres (empty list if table not yet seeded)."""
+    try:
+        with connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT ticker, date, recorded_return, nse_close, nse_prev_close,
+                           source, verification_result, corporate_action_assessment, notes, reviewed_at
+                    FROM verified_extreme_moves
+                    ORDER BY ticker ASC, date ASC
+                    """
+                )
+                rows = cur.fetchall()
+    except psycopg.errors.UndefinedTable:
+        return []
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        out.append({
+            "ticker": row["ticker"],
+            "date": row["date"].isoformat(),
+            "recorded_return": float(row["recorded_return"]),
+            "nse_close": row["nse_close"],
+            "nse_prev_close": row["nse_prev_close"],
+            "source": row["source"],
+            "verification_result": row["verification_result"],
+            "corporate_action_assessment": row["corporate_action_assessment"],
+            "notes": row["notes"],
+            "reviewed_at": row["reviewed_at"].isoformat(),
+        })
+    return out
+
+
+def upsert_verified_extreme_moves(frame: pd.DataFrame) -> int:
+    if frame.empty:
+        return 0
+    with connect(unpooled=True) as conn:
+        with conn.cursor() as cur:
+            cur.executemany(
+                """
+                INSERT INTO verified_extreme_moves (
+                    ticker, date, recorded_return, nse_close, nse_prev_close,
+                    source, verification_result, corporate_action_assessment, notes, reviewed_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (ticker, date) DO UPDATE SET
+                    recorded_return = EXCLUDED.recorded_return,
+                    nse_close = EXCLUDED.nse_close,
+                    nse_prev_close = EXCLUDED.nse_prev_close,
+                    source = EXCLUDED.source,
+                    verification_result = EXCLUDED.verification_result,
+                    corporate_action_assessment = EXCLUDED.corporate_action_assessment,
+                    notes = EXCLUDED.notes,
+                    reviewed_at = EXCLUDED.reviewed_at
+                """,
+                [
+                    (
+                        str(r.ticker),
+                        str(r.date),
+                        float(r.recorded_return),
+                        None if r.nse_close in ("", None) or pd.isna(r.nse_close) else float(r.nse_close),
+                        None if r.nse_prev_close in ("", None) or pd.isna(r.nse_prev_close) else float(r.nse_prev_close),
+                        str(r.source),
+                        str(r.verification_result),
+                        str(r.corporate_action_assessment),
+                        str(r.notes),
+                        str(r.reviewed_at),
+                    )
+                    for r in frame.itertuples()
+                ],
+            )
+        conn.commit()
+    return len(frame)

@@ -84,6 +84,7 @@ def mock_v2_db(monkeypatch):
     monkeypatch.setattr(db, "save_cached_response", lambda *a, **k: None)
     monkeypatch.setattr(db, "get_baseline_backtest", lambda vid: None)
     monkeypatch.setattr(db, "save_baseline_backtest", lambda *a, **k: None)
+    monkeypatch.setattr(db, "load_verified_extreme_moves", lambda: [])
     return TestClient(api_main.app), panel, list(sym_info.keys())
 
 

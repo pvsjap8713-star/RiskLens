@@ -156,12 +156,21 @@ def _resolve_portfolio_inputs(req: PortfolioRequest) -> tuple[dict[str, float], 
     return weights, pv, amounts, "percent"
 
 
+def _get_extreme_moves_registry() -> pd.DataFrame:
+    """Prefer Neon Postgres audit table; fall back to version-controlled reference CSV."""
+    rows = db.load_verified_extreme_moves()
+    if rows:
+        return pd.DataFrame(rows)
+    return custom_data.load_verified_extreme_moves()
+
+
 def _prepare_prices_from_db(
     version: dict[str, Any], tickers: list[str]
 ) -> tuple[pd.DataFrame, custom_data.PreparedData]:
     version_id = version["version_id"]
     core_prices = db.load_core_prices(version_id)
     symbol_map = db.get_symbol_info(tickers)
+    extreme_registry: pd.DataFrame | None = None
 
     missing_symbols = [t for t in tickers if t not in core_prices.columns and t not in symbol_map]
     if missing_symbols:
@@ -200,9 +209,17 @@ def _prepare_prices_from_db(
             history = custom_data.download_history(ticker, end=version["end_exclusive"].isoformat())
             asset, large = custom_data.check_asset(ticker, history, core_prices.index)
             if not large.empty:
-                dates = ", ".join(f"{d:%d %b %Y} ({m:+.1%})" for d, m in zip(large["date"], large["one_day_move"]))
-                problems.append(f"{ticker.removesuffix('.NS')}: unreviewed large moves require manual confirmation: {dates}.")
-                continue
+                if extreme_registry is None:
+                    extreme_registry = _get_extreme_moves_registry()
+                verified_events, info_messages, blocking = custom_data.classify_large_moves(
+                    ticker, large, extreme_registry
+                )
+                if blocking:
+                    problems.extend(blocking)
+                    continue
+                asset.warnings.extend(info_messages)
+                if verified_events:
+                    asset.checked = "Automatic checks + verified tail events"
             db.save_custom_asset(version_id, ticker, asset.checked, asset.warnings, asset.log, asset.prices)
             assets.append(asset)
         except custom_data.DataBlocked as blocked:
@@ -307,6 +324,17 @@ def cleaning_log() -> dict[str, Any]:
     except db.DatabaseUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"versionId": version["version_id"], "count": len(rows), "entries": rows}
+
+
+@app.get("/api/v1/data/verified-extreme-moves")
+def verified_extreme_moves() -> dict[str, Any]:
+    registry = _get_extreme_moves_registry()
+    records = registry.to_dict(orient="records") if not registry.empty else []
+    cleaned = [
+        {k: (None if pd.isna(v) else v) for k, v in row.items()}
+        for row in records
+    ]
+    return {"count": len(cleaned), "entries": cleaned}
 
 
 @app.get("/api/v1/symbols")

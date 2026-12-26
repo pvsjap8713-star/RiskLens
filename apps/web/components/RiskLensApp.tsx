@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { LayoutDashboard, TrendingUp, ShieldAlert, Zap, CheckCircle2, BookOpen, AlertTriangle } from "lucide-react";
+import { LayoutDashboard, TrendingUp, ShieldAlert, Zap, CheckCircle2, BookOpen, AlertTriangle, Info } from "lucide-react";
 import type { BacktestPayload, DataStatus, PortfolioMode, PortfolioPayload, SymbolEntry, TabId } from "@/lib/types";
 import { fmtInr } from "@/lib/format";
 import { Sidebar } from "./Sidebar";
@@ -428,16 +428,34 @@ export function RiskLensApp() {
             </div>
           )}
 
-          {portfolio && portfolio.meta.warnings.length > 0 && (
-            <div className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-900 flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-              <div className="space-y-1">
-                {portfolio.meta.warnings.map((w) => (
-                  <div key={w}>{w}</div>
-                ))}
+          {portfolio && portfolio.meta.warnings.length > 0 && (() => {
+            const infoItems = portfolio.meta.warnings.filter((w) => w.includes("independently verified"));
+            const warnItems = portfolio.meta.warnings.filter((w) => !w.includes("independently verified"));
+            return (
+              <div className="mb-4 space-y-2">
+                {infoItems.length > 0 && (
+                  <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-2.5 text-xs text-slate-800 flex items-start gap-2.5">
+                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-[#1b64be]" />
+                    <div className="space-y-1">
+                      {infoItems.map((w) => (
+                        <div key={w}>{w}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {warnItems.length > 0 && (
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-xs text-amber-900 flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                    <div className="space-y-1">
+                      {warnItems.map((w) => (
+                        <div key={w}>{w}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {!portfolio && !bootError && (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 animate-pulse">
