@@ -97,7 +97,7 @@ export function VarEsTab({ data }: VarEsTabProps) {
         {/* 4-model unified comparison band */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 xl:divide-x divide-[var(--border)]">
           {selectedLatest.map((row) => {
-            const color = MODEL_COLORS[row.model] ?? "#2468b8";
+            const color = MODEL_COLORS[row.model] ?? "#1b6b52";
             return (
               <div
                 key={row.model}
@@ -117,7 +117,7 @@ export function VarEsTab({ data }: VarEsTabProps) {
                     {MODEL_NOTES[row.model] ?? ""}
                   </p>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 pt-3 border-t border-[#edf1f5]">
+                <div className="mt-4 grid grid-cols-2 gap-3 pt-3 border-t border-[#eceae3]">
                   <div>
                     <div className="text-[10.5px] text-[var(--muted)]">1d VaR</div>
                     <div className="num text-[18px] font-semibold text-[var(--navy)] mt-0.5 leading-tight">
@@ -227,8 +227,8 @@ export function VarEsTab({ data }: VarEsTabProps) {
                   }
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="actual" name="Actual days" fill="#2468b8" fillOpacity={0.72} radius={[2, 2, 0, 0]} />
-                <Line type="monotone" dataKey="normalExpected" name="Normal fit" stroke="#b83b42" strokeWidth={2} dot={false} />
+                <Bar dataKey="actual" name="Actual days" fill="#1b6b52" fillOpacity={0.72} radius={[2, 2, 0, 0]} />
+                <Line type="monotone" dataKey="normalExpected" name="Normal fit" stroke="#b54045" strokeWidth={2} dot={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>

@@ -38,12 +38,12 @@ interface PerformanceTabProps {
 }
 
 function corrColor(val: number): string {
-  if (val >= 0.999) return "bg-[#14233d] text-white";
-  if (val >= 0.6) return "bg-[#2468b8]/85 text-white";
-  if (val >= 0.35) return "bg-[#2468b8]/32 text-[#14233d]";
-  if (val >= 0.1) return "bg-[#2468b8]/14 text-[#14233d]";
-  if (val > -0.1) return "bg-[#f6f7f9] text-[#4a596d]";
-  return "bg-[#edf7f4] text-[#16836b]";
+  if (val >= 0.999) return "bg-[#1b231f] text-white";
+  if (val >= 0.6) return "bg-[#1b6b52]/85 text-white";
+  if (val >= 0.35) return "bg-[#1b6b52]/32 text-[#1b231f]";
+  if (val >= 0.1) return "bg-[#1b6b52]/14 text-[#1b231f]";
+  if (val > -0.1) return "bg-[#f8f7f4] text-[#4d5952]";
+  return "bg-[#ebf4f0] text-[#1b6b52]";
 }
 
 export function PerformanceTab({ data, onRefetchWithCost, costLoading }: PerformanceTabProps) {
@@ -218,11 +218,11 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
                     <CartesianGrid stroke={CHART_GRID} vertical={false} />
                     <XAxis dataKey="date" tickFormatter={shortDateAxis} minTickGap={44} tick={{ fontSize: 10.5, fill: CHART_AXIS }} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
                     <YAxis tick={{ fontSize: 10.5, fill: CHART_AXIS }} width={46} axisLine={false} tickLine={false} />
-                    <ReferenceLine y={100} stroke="#cbd5e1" strokeDasharray="3 3" />
+                    <ReferenceLine y={100} stroke="#cbc6bc" strokeDasharray="3 3" />
                     <Tooltip content={<ChartTooltip valueFormatter={(v) => `₹${v.toFixed(1)}`} />} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke="#14233d" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="benchmark" name="NIFTYBEES proxy" stroke="#2468b8" strokeWidth={1.7} strokeDasharray="5 3" dot={false} />
+                    <Line type="monotone" dataKey="portfolio" name="Portfolio" stroke="#1b231f" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="benchmark" name="NIFTYBEES proxy" stroke="#1b6b52" strokeWidth={1.7} strokeDasharray="5 3" dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -283,10 +283,10 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
               <CartesianGrid stroke={CHART_GRID} vertical={false} />
               <XAxis dataKey="date" tickFormatter={shortDateAxis} minTickGap={44} tick={{ fontSize: 11, fill: CHART_AXIS }} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
               <YAxis tick={{ fontSize: 11, fill: CHART_AXIS }} width={50} axisLine={false} tickLine={false} />
-              <ReferenceLine y={100} stroke="#cbd5e1" strokeDasharray="3 3" />
+              <ReferenceLine y={100} stroke="#cbc6bc" strokeDasharray="3 3" />
               <Tooltip content={<ChartTooltip valueFormatter={(v) => `₹${v.toFixed(1)}`} />} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Line type="monotone" dataKey="Portfolio" stroke="#14233d" strokeWidth={2.3} dot={false} />
+              <Line type="monotone" dataKey="Portfolio" stroke="#1b231f" strokeWidth={2.3} dot={false} />
               {chartHoldings.map((h, i) => (
                 <Line
                   key={h.ticker}
@@ -316,7 +316,7 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
                 <XAxis dataKey="date" tickFormatter={shortDateAxis} minTickGap={44} tick={{ fontSize: 11, fill: CHART_AXIS }} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
                 <YAxis tickFormatter={(v) => `${(v * 100).toFixed(0)}%`} tick={{ fontSize: 11, fill: CHART_AXIS }} width={46} axisLine={false} tickLine={false} />
                 <Tooltip content={<ChartTooltip valueFormatter={(v) => fmtPct(v, 2)} />} />
-                <Area type="monotone" dataKey="drawdown" name="Drawdown" stroke="#b83b42" fill="#b83b42" fillOpacity={0.14} strokeWidth={1.6} />
+                <Area type="monotone" dataKey="drawdown" name="Drawdown" stroke="#b54045" fill="#b54045" fillOpacity={0.14} strokeWidth={1.6} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -335,8 +335,8 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
                 <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: CHART_AXIS }} width={42} axisLine={false} tickLine={false} />
                 <Tooltip content={<ChartTooltip labelIsDate={false} valueFormatter={(v) => `${v.toFixed(2)}%`} />} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="Capital weight (%)" fill="#b8c4d4" radius={[2, 2, 0, 0]} />
-                <Bar dataKey="Risk share (%)" fill="#2468b8" radius={[2, 2, 0, 0]} />
+                <Bar dataKey="Capital weight (%)" fill="#cbc6bc" radius={[2, 2, 0, 0]} />
+                <Bar dataKey="Risk share (%)" fill="#1b6b52" radius={[2, 2, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -405,7 +405,7 @@ export function PerformanceTab({ data, onRefetchWithCost, costLoading }: Perform
                 step={5}
                 value={costBps}
                 onChange={(e) => setCostBps(Number(e.target.value))}
-                className="w-24 accent-[#2468b8]"
+                className="w-24 accent-[#1b6b52]"
               />
               <button
                 type="button"

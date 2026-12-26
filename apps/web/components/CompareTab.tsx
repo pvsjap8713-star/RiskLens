@@ -234,7 +234,7 @@ export function CompareTab({
         </div>
 
         {/* Editable Portfolio B weights */}
-        <div className="mt-4 pt-4 border-t border-[#edf1f5]">
+        <div className="mt-4 pt-4 border-t border-[#eceae3]">
           <div className="flex items-center justify-between text-xs mb-2.5">
             <span className="font-semibold text-[var(--navy)]">Portfolio B weights — {labelB}</span>
             <span className={`num font-semibold ${bValid ? "text-[var(--good)]" : "text-[var(--warn)]"}`}>
@@ -299,7 +299,7 @@ export function CompareTab({
         <>
           {/* Clear Portfolio A / B identity strip */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="card p-4 border-l-[3px] border-l-[#14233d]">
+            <div className="card p-4 border-l-[3px] border-l-[#1b231f]">
               <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
                 <span className="font-semibold text-[var(--navy)]">Portfolio A — Active</span>
                 <span className="num">{result.portfolioA.holdingCount} holdings</span>
@@ -319,7 +319,7 @@ export function CompareTab({
                 </div>
               </div>
             </div>
-            <div className="card p-4 border-l-[3px] border-l-[#2468b8]">
+            <div className="card p-4 border-l-[3px] border-l-[#1b6b52]">
               <div className="flex items-center justify-between text-[11px] text-[var(--muted)]">
                 <span className="font-semibold text-[var(--accent)]">Portfolio B — {result.labelB}</span>
                 <span className="num">{result.portfolioB.holdingCount} holdings</span>
@@ -425,13 +425,13 @@ export function CompareTab({
                   <CartesianGrid stroke={CHART_GRID} vertical={false} />
                   <XAxis dataKey="date" tickFormatter={shortDateAxis} minTickGap={44} tick={{ fontSize: 11, fill: CHART_AXIS }} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: CHART_AXIS }} width={50} axisLine={false} tickLine={false} />
-                  <ReferenceLine y={100} stroke="#cbd5e1" strokeDasharray="3 3" />
+                  <ReferenceLine y={100} stroke="#cbc6bc" strokeDasharray="3 3" />
                   <Tooltip content={<ChartTooltip valueFormatter={(v) => `₹${v.toFixed(1)}`} />} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Line type="monotone" dataKey="portfolioA" name={result.labelA} stroke="#14233d" strokeWidth={2.2} dot={false} />
-                  <Line type="monotone" dataKey="portfolioB" name={result.labelB} stroke="#2468b8" strokeWidth={2} strokeDasharray="5 3" dot={false} />
+                  <Line type="monotone" dataKey="portfolioA" name={result.labelA} stroke="#1b231f" strokeWidth={2.2} dot={false} />
+                  <Line type="monotone" dataKey="portfolioB" name={result.labelB} stroke="#1b6b52" strokeWidth={2} strokeDasharray="5 3" dot={false} />
                   {result.series.some((p) => p.benchmark !== undefined) && (
-                    <Line type="monotone" dataKey="benchmark" name="NIFTYBEES proxy" stroke="#8896a8" strokeWidth={1.4} dot={false} />
+                    <Line type="monotone" dataKey="benchmark" name="NIFTYBEES proxy" stroke="#8c948e" strokeWidth={1.4} dot={false} />
                   )}
                 </LineChart>
               </ResponsiveContainer>

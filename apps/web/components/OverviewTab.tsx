@@ -74,7 +74,7 @@ export function OverviewTab({
       name: `Others (${restSlice.length} holdings)`,
       weightPct: Number((restSlice.reduce((acc, h) => acc + h.weight, 0) * 100).toFixed(2)),
       amountInr: restSlice.reduce((acc, h) => acc + h.amountInr, 0),
-      color: "#94a3b8",
+      color: "#999488",
     });
   }
 
@@ -320,7 +320,7 @@ export function OverviewTab({
                   axisLine={false}
                   tickLine={false}
                 />
-                <ReferenceLine y={100} stroke="#b8c4d4" strokeDasharray="4 4" />
+                <ReferenceLine y={100} stroke="#cbc6bc" strokeDasharray="4 4" />
                 <Tooltip
                   content={
                     <ChartTooltip
@@ -332,15 +332,15 @@ export function OverviewTab({
                   type="monotone"
                   dataKey="Portfolio"
                   name="Portfolio (₹100 base)"
-                  stroke="#14233d"
+                  stroke="#1b231f"
                   strokeWidth={2}
                   dot={false}
-                  activeDot={{ r: 3.5, fill: "#2468b8", stroke: "#fff", strokeWidth: 1.5 }}
+                  activeDot={{ r: 3.5, fill: "#1b6b52", stroke: "#fff", strokeWidth: 1.5 }}
                 />
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-2.5 text-[11px] text-[var(--muted)] border-t border-[#edf1f5] pt-2.5 leading-relaxed">
+          <p className="mt-2.5 text-[11px] text-[var(--muted)] border-t border-[#eceae3] pt-2.5 leading-relaxed">
             <strong>Model disclosure:</strong> Past back-tested growth does not forecast future returns. 99% VaR ({fmtInr(headline.var99HistoricalInr)}) is an estimated threshold — <em>not</em> the maximum possible loss.
           </p>
         </div>
@@ -389,7 +389,7 @@ export function OverviewTab({
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-2 divide-y divide-[#edf1f5] text-[12px]">
+              <div className="mt-2 divide-y divide-[#eceae3] text-[12px]">
                 {allocItems.map((item) => (
                   <div key={item.symbol} className="flex items-center justify-between gap-2 py-1.5">
                     <span className="inline-flex items-center gap-2 min-w-0">
@@ -418,7 +418,7 @@ export function OverviewTab({
                       {item.weightPct.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-[2px] bg-[#edf1f5] overflow-hidden">
+                  <div className="h-2 w-full rounded-[2px] bg-[#eceae3] overflow-hidden">
                     <div
                       className="h-full rounded-[2px]"
                       style={{
@@ -452,11 +452,11 @@ export function OverviewTab({
             </div>
             <div className="flex items-center gap-3 text-[11px] text-[var(--muted)] shrink-0">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-3 rounded-[1px] bg-[#b8c4d4]" />
+                <span className="h-2 w-3 rounded-[1px] bg-[#cbc6bc]" />
                 Capital
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-3 rounded-[1px] bg-[#2468b8]" />
+                <span className="h-2 w-3 rounded-[1px] bg-[#1b6b52]" />
                 Risk share
               </span>
             </div>
@@ -476,15 +476,15 @@ export function OverviewTab({
                     <div className="text-[10.5px] text-[var(--muted)] truncate">{row.name}</div>
                   </div>
                   <div className="space-y-1">
-                    <div className="h-2 w-full bg-[#edf1f5] rounded-[2px] overflow-hidden">
+                    <div className="h-2 w-full bg-[#eceae3] rounded-[2px] overflow-hidden">
                       <div
-                        className="h-full bg-[#b8c4d4] rounded-[2px]"
+                        className="h-full bg-[#cbc6bc] rounded-[2px]"
                         style={{ width: `${Math.max(1, (capPct / maxBarPct) * 100)}%` }}
                       />
                     </div>
-                    <div className="h-2 w-full bg-[#edf1f5] rounded-[2px] overflow-hidden">
+                    <div className="h-2 w-full bg-[#eceae3] rounded-[2px] overflow-hidden">
                       <div
-                        className="h-full bg-[#2468b8] rounded-[2px]"
+                        className="h-full bg-[#1b6b52] rounded-[2px]"
                         style={{ width: `${Math.max(1, (riskPct / maxBarPct) * 100)}%` }}
                       />
                     </div>
@@ -507,7 +507,7 @@ export function OverviewTab({
               <h2 className="text-[14px] font-semibold text-[var(--navy)]">Key Risk Insights</h2>
               <span className="text-[10.5px] text-[var(--muted)]">Computed from data</span>
             </div>
-            <ul className="mt-4 divide-y divide-[#edf1f5]">
+            <ul className="mt-4 divide-y divide-[#eceae3]">
               {finalInsights.map((line, i) => (
                 <li key={line} className="py-3 first:pt-0 last:pb-0 flex items-start gap-3 text-[12.5px] leading-relaxed text-[var(--text-secondary)]">
                   <span className="num text-[11px] font-semibold text-[var(--accent)] mt-0.5 shrink-0">
@@ -518,7 +518,7 @@ export function OverviewTab({
               ))}
             </ul>
           </div>
-          <div className="mt-4 pt-3 border-t border-[#edf1f5] flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+          <div className="mt-4 pt-3 border-t border-[#eceae3] flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
             <button
               type="button"
               onClick={() => onOpenTab("var-es")}

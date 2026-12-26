@@ -44,7 +44,7 @@ export function MetricHelp({ title, body, tone = "light" }: MetricHelpProps) {
         className={`inline-flex items-center justify-center rounded-full p-0.5 transition cursor-pointer ${
           tone === "dark"
             ? "text-slate-400 hover:text-white"
-            : "text-[#8896a8] hover:text-[var(--navy)]"
+            : "text-[#8c948e] hover:text-[var(--navy)]"
         }`}
       >
         <HelpCircle className="h-3.5 w-3.5" />

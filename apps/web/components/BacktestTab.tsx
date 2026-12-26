@@ -87,7 +87,7 @@ export function BacktestTab({ data, backtest, loading, error, onRunBacktest }: B
       </div>
 
       {error && (
-        <div className="card p-3.5 bg-[var(--bad-soft)] border-[#e9c5c7] text-xs text-[var(--bad)]">{error}</div>
+        <div className="card p-3.5 bg-[var(--bad-soft)] border-[#e8c4c6] text-xs text-[var(--bad)]">{error}</div>
       )}
 
       {!backtest && !loading && (
@@ -202,10 +202,10 @@ export function BacktestTab({ data, backtest, loading, error, onRunBacktest }: B
                     {backtest.basel.map((b) => {
                       const cls =
                         b.zone === "Green"
-                          ? "bg-[var(--good-soft)] text-[var(--good)] border border-[#bfdfd6]"
+                          ? "bg-[var(--good-soft)] text-[var(--good)] border border-[#c1ddd2]"
                           : b.zone === "Yellow"
-                          ? "bg-[var(--warn-soft)] text-[var(--warn)] border border-[#e7cfa0]"
-                          : "bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e9c5c7]";
+                          ? "bg-[var(--warn-soft)] text-[var(--warn)] border border-[#e6cfa0]"
+                          : "bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e8c4c6]";
                       return (
                         <tr key={b.model}>
                           <td className="font-medium text-[var(--navy)]">{b.model}</td>
@@ -267,8 +267,8 @@ export function BacktestTab({ data, backtest, loading, error, onRunBacktest }: B
                               <span
                                 className={`tag ${
                                   below
-                                    ? "bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e9c5c7]"
-                                    : "bg-[var(--good-soft)] text-[var(--good)] border border-[#bfdfd6]"
+                                    ? "bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e8c4c6]"
+                                    : "bg-[var(--good-soft)] text-[var(--good)] border border-[#c1ddd2]"
                                 }`}
                               >
                                 <span aria-hidden="true">{below ? "!" : "✓"}</span>
@@ -300,7 +300,7 @@ export function BacktestTab({ data, backtest, loading, error, onRunBacktest }: B
                   <YAxis tickFormatter={(v) => `${(v * 100).toFixed(1)}%`} tick={{ fontSize: 11, fill: CHART_AXIS }} width={48} axisLine={false} tickLine={false} />
                   <Tooltip content={<ChartTooltip valueFormatter={(v) => fmtPct(v, 2)} />} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Area type="monotone" dataKey="loss" name="Actual loss" fill="#cbd5e1" fillOpacity={0.35} stroke="#94a3b8" strokeWidth={0.8} />
+                  <Area type="monotone" dataKey="loss" name="Actual loss" fill="#cbc6bc" fillOpacity={0.35} stroke="#999488" strokeWidth={0.8} />
                   {Object.entries(MODEL_COLORS).map(([model, color]) => (
                     <Line
                       key={model}

@@ -113,7 +113,7 @@ export function StressTab({
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             {worstCrisis && (
-              <span className="tag bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e9c5c7] num">
+              <span className="tag bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e8c4c6] num">
                 Worst: {worstCrisis.crisis} ({fmtPct(worstCrisis.portfolio_return, 1)})
               </span>
             )}
@@ -141,7 +141,7 @@ export function StressTab({
                 <ReferenceLine x={0} stroke="#64748b" />
                 <Bar dataKey="ret" name="Episode return" radius={[0, 2, 2, 0]}>
                   {stress.crises.map((c) => (
-                    <Cell key={c.crisis} fill={c.portfolio_return < 0 ? "#b83b42" : "#16836b"} />
+                    <Cell key={c.crisis} fill={c.portfolio_return < 0 ? "#b54045" : "#1b6b52"} />
                   ))}
                 </Bar>
               </BarChart>
@@ -171,8 +171,8 @@ export function StressTab({
                   <XAxis dataKey="date" tick={{ fontSize: 10.5, fill: CHART_AXIS }} minTickGap={28} axisLine={{ stroke: CHART_GRID }} tickLine={false} />
                   <YAxis domain={["auto", "auto"]} tick={{ fontSize: 11, fill: CHART_AXIS }} width={44} axisLine={false} tickLine={false} />
                   <Tooltip content={<ChartTooltip valueFormatter={(v) => `₹${v.toFixed(2)}`} />} />
-                  <ReferenceLine y={100} stroke="#94a3b8" strokeDasharray="4 4" />
-                  <Line type="monotone" dataKey="value" name="Portfolio" stroke="#14233d" strokeWidth={2} dot={false} />
+                  <ReferenceLine y={100} stroke="#999488" strokeDasharray="4 4" />
+                  <Line type="monotone" dataKey="value" name="Portfolio" stroke="#1b231f" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -225,7 +225,7 @@ export function StressTab({
               Illustrative round-number shocks — <strong>no probability is attached</strong> and these are not forecasts
             </p>
           </div>
-          <span className="tag bg-[var(--warn-soft)] border border-[#e7cfa0] text-[var(--warn)]">
+          <span className="tag bg-[var(--warn-soft)] border border-[#e6cfa0] text-[var(--warn)]">
             Hypothetical assumption
           </span>
         </div>
@@ -283,7 +283,7 @@ export function StressTab({
               <strong className="num text-[var(--navy)]">{fmtInr(meta.portfolioValueInr)}</strong> — no probability attached.
             </p>
           </div>
-          <span className="tag bg-[var(--warn-soft)] border border-[#e7cfa0] text-[var(--warn)]">
+          <span className="tag bg-[var(--warn-soft)] border border-[#e6cfa0] text-[var(--warn)]">
             User-defined assumption
           </span>
         </div>

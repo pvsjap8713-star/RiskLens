@@ -1,8 +1,8 @@
 export const MODEL_COLORS: Record<string, string> = {
-  Historical: "#2468B8",
-  Normal: "#B7791F",
-  EWMA: "#B83B42",
-  FHS: "#5B4DB8",
+  Historical: "#1B6B52",
+  Normal: "#A9701A",
+  EWMA: "#B54045",
+  FHS: "#5B52A3",
 };
 
 export const MODEL_DASH: Record<string, string | undefined> = {
@@ -13,20 +13,20 @@ export const MODEL_DASH: Record<string, string | undefined> = {
 };
 
 export const ASSET_COLORS = [
-  "#14233D",
-  "#2468B8",
-  "#16836B",
-  "#B7791F",
-  "#5B4DB8",
-  "#B83B42",
-  "#4A596D",
-  "#357B8C",
-  "#8A5A44",
-  "#6C7A89",
+  "#1E2421",
+  "#1B6B52",
+  "#3B6D8C",
+  "#A9701A",
+  "#6B5B95",
+  "#B54045",
+  "#5E6B64",
+  "#2E8B7A",
+  "#8C5F42",
+  "#7C8781",
 ];
 
-export const CHART_GRID = "#E6EBF1";
-export const CHART_AXIS = "#667386";
+export const CHART_GRID = "#E9E6DF";
+export const CHART_AXIS = "#6B756E";
 
 export function fmtPct(value: number | null | undefined, digits = 2, signed = false): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "—";
@@ -76,13 +76,13 @@ export function verdict(
     return {
       label: "Rejected",
       symbol: "!",
-      cls: "bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e9c5c7]",
+      cls: "bg-[var(--bad-soft)] text-[var(--bad)] border border-[#e8c4c6]",
     };
   }
   return {
     label: "Not rejected",
     symbol: "✓",
-    cls: "bg-[var(--good-soft)] text-[var(--good)] border border-[#bfdfd6]",
+    cls: "bg-[var(--good-soft)] text-[var(--good)] border border-[#c1ddd2]",
   };
 }
 

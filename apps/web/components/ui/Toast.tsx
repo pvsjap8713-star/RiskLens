@@ -33,9 +33,9 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
       {toasts.map((t) => {
         const style =
           t.kind === "success"
-            ? "border-[#bfdfd6] bg-white text-[var(--text)]"
+            ? "border-[#c1ddd2] bg-white text-[var(--text)]"
             : t.kind === "error"
-            ? "border-[#e9c5c7] bg-white text-[var(--bad)]"
+            ? "border-[#e8c4c6] bg-white text-[var(--bad)]"
             : "border-[var(--border-strong)] bg-white text-[var(--text)]";
         const Icon =
           t.kind === "success" ? CheckCircle2 : t.kind === "error" ? AlertCircle : Info;

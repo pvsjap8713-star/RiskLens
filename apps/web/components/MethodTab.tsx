@@ -137,7 +137,7 @@ export function MethodTab({
             type="button"
             disabled={downloading !== null}
             onClick={() => void downloadExport("pdf")}
-            className="text-left rounded-[6px] border border-[#cfe0f4] bg-[var(--accent-soft)] hover:bg-[#e1ecf8] disabled:opacity-50 p-3.5 transition cursor-pointer"
+            className="text-left rounded-[6px] border border-[#c1ddd2] bg-[var(--accent-soft)] hover:bg-[#ddebe5] disabled:opacity-50 p-3.5 transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-[var(--accent)]">
               <FileText className="w-4 h-4" />
@@ -314,7 +314,7 @@ export function MethodTab({
                       {(m.recorded_return * 100 >= 0 ? "+" : "") + (m.recorded_return * 100).toFixed(2)}%
                     </td>
                     <td>
-                      <span className="tag bg-[var(--accent-soft)] border border-[#cfe0f4] text-[var(--accent)]">
+                      <span className="tag bg-[var(--accent-soft)] border border-[#c1ddd2] text-[var(--accent)]">
                         {m.verification_result.replaceAll("_", " ")}
                       </span>
                     </td>

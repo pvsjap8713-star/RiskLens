@@ -418,13 +418,13 @@ export function RiskLensApp() {
 
       <main className="flex-1 min-w-0 flex flex-col">
         {/* Compact mobile / tablet brand + edit button */}
-        <div className="lg:hidden bg-[#101d33] text-white px-4 py-2.5 flex items-center justify-between border-b border-[#1b2e4d]">
+        <div className="lg:hidden bg-[#1e2421] text-white px-4 py-2.5 flex items-center justify-between border-b border-[#2c3530]">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="h-6 w-6 rounded-[4px] bg-[#2468b8] flex items-center justify-center font-semibold text-[11px] shrink-0">
+            <div className="h-6 w-6 rounded-[4px] bg-[#1b6b52] flex items-center justify-center font-semibold text-[11px] shrink-0">
               RL
             </div>
             <span className="text-sm font-semibold tracking-tight truncate">RiskLens</span>
-            <span className="hidden sm:inline text-[11px] text-[#9fb0c8] truncate">· Research Desk</span>
+            <span className="hidden sm:inline text-[11px] text-[#aab6af] truncate">· Research Desk</span>
           </div>
           <button
             type="button"
@@ -433,7 +433,7 @@ export function RiskLensApp() {
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             Edit Portfolio
-            {hasPendingChanges && <span className="h-1.5 w-1.5 rounded-full bg-[#e3a749]" />}
+            {hasPendingChanges && <span className="h-1.5 w-1.5 rounded-full bg-[#dca241]" />}
           </button>
         </div>
 
@@ -452,7 +452,7 @@ export function RiskLensApp() {
                     </span>
                   )}
                   {hasPendingChanges && (
-                    <span className="tag bg-[var(--warn-soft)] text-[var(--warn)] border border-[#e7cfa0]">
+                    <span className="tag bg-[var(--warn-soft)] text-[var(--warn)] border border-[#e6cfa0]">
                       Draft changes pending
                     </span>
                   )}
@@ -464,7 +464,7 @@ export function RiskLensApp() {
                 </p>
               </div>
               <div className="hidden md:flex items-center gap-2 text-[11px] shrink-0 pt-0.5">
-                <span className="tag bg-[var(--accent-soft)] text-[var(--accent)] border border-[#cfe0f4]">
+                <span className="tag bg-[var(--accent-soft)] text-[var(--accent)] border border-[#c1ddd2]">
                   {status?.provider ?? "Yahoo Finance"} · NSE-verified
                 </span>
                 <span className="tag bg-[var(--surface-subtle)] text-[var(--muted)] border border-[var(--border)]">
@@ -474,7 +474,7 @@ export function RiskLensApp() {
             </div>
 
             {hasPendingChanges && portfolio && (
-              <div className="mb-2.5 rounded-[5px] bg-[var(--warn-soft)] border border-[#e7cfa0] px-3 py-1.5 text-[11.5px] text-[#7a4f0e] flex flex-wrap items-center justify-between gap-2">
+              <div className="mb-2.5 rounded-[5px] bg-[var(--warn-soft)] border border-[#e6cfa0] px-3 py-1.5 text-[11.5px] text-[#7c5112] flex flex-wrap items-center justify-between gap-2">
                 <span>
                   Displaying last applied portfolio: <strong>{fmtInr(portfolio.meta.portfolioValueInr)}</strong> ({portfolio.holdings.length} holdings). Draft edits are not applied yet.
                 </span>
@@ -534,13 +534,13 @@ export function RiskLensApp() {
           className="px-4 sm:px-6 lg:px-8 py-6 max-w-[1380px] w-full mx-auto flex-1"
         >
           {bootError && (
-            <div className="card p-5 border-[#e9c5c7] bg-[var(--bad-soft)] text-[var(--bad)] text-sm">
+            <div className="card p-5 border-[#e8c4c6] bg-[var(--bad-soft)] text-[var(--bad)] text-sm">
               <strong>Could not connect to RiskLens API:</strong> {bootError}
             </div>
           )}
 
           {loading && portfolio && (
-            <div className="mb-4 flex items-center gap-2 rounded-[6px] border border-[#cfe0f4] bg-[var(--accent-soft)] px-3.5 py-2 text-xs text-[var(--accent)]">
+            <div className="mb-4 flex items-center gap-2 rounded-[6px] border border-[#c1ddd2] bg-[var(--accent-soft)] px-3.5 py-2 text-xs text-[var(--accent)]">
               <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
               Recalculating risk metrics on verified historical prices…
             </div>
@@ -552,7 +552,7 @@ export function RiskLensApp() {
             return (
               <div className="mb-5 space-y-2">
                 {infoItems.length > 0 && (
-                  <div className="rounded-[6px] bg-[var(--accent-soft)] border border-[#cfe0f4] px-4 py-2.5 text-xs text-[var(--text)] flex items-start gap-2.5">
+                  <div className="rounded-[6px] bg-[var(--accent-soft)] border border-[#c1ddd2] px-4 py-2.5 text-xs text-[var(--text)] flex items-start gap-2.5">
                     <Info className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent)]" />
                     <div className="space-y-1">
                       {infoItems.map((w) => (
@@ -562,7 +562,7 @@ export function RiskLensApp() {
                   </div>
                 )}
                 {warnItems.length > 0 && (
-                  <div className="rounded-[6px] bg-[var(--warn-soft)] border border-[#e7cfa0] px-4 py-2.5 text-xs text-[#7a4f0e] flex items-start gap-2.5">
+                  <div className="rounded-[6px] bg-[var(--warn-soft)] border border-[#e6cfa0] px-4 py-2.5 text-xs text-[#7c5112] flex items-start gap-2.5">
                     <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--warn)]" />
                     <div className="space-y-1">
                       {warnItems.map((w) => (

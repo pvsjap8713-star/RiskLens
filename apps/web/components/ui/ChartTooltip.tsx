@@ -37,7 +37,7 @@ export function ChartTooltip({
   return (
     <div className="rounded-[6px] border border-[var(--border-strong)] bg-white px-3 py-2 shadow-sm text-xs">
       {heading && (
-        <div className="mb-1.5 border-b border-[#edf1f5] pb-1 font-medium text-[var(--text)]">
+        <div className="mb-1.5 border-b border-[#eceae3] pb-1 font-medium text-[var(--text)]">
           {heading}
         </div>
       )}
@@ -55,7 +55,7 @@ export function ChartTooltip({
               <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
                 <span
                   className="h-2 w-2 rounded-[2px] shrink-0"
-                  style={{ backgroundColor: item.color ?? "#14233d" }}
+                  style={{ backgroundColor: item.color ?? "#1b231f" }}
                 />
                 <span className="truncate max-w-[160px]">{name}</span>
               </span>

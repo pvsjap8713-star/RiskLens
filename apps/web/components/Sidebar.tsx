@@ -199,12 +199,12 @@ export function Sidebar({
       {/* Brand header */}
       <div className="px-5 pt-5 pb-4 border-b border-white/[0.08] flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-7 w-7 rounded-[5px] bg-[#2468b8] flex items-center justify-center font-semibold text-[12px] tracking-tight text-white shrink-0">
+          <div className="h-7 w-7 rounded-[5px] bg-[#1b6b52] flex items-center justify-center font-semibold text-[12px] tracking-tight text-white shrink-0">
             RL
           </div>
           <div className="min-w-0">
             <div className="text-[15.5px] font-semibold leading-tight tracking-tight text-white">RiskLens</div>
-            <div className="text-[11px] text-[#9fb0c8] leading-tight mt-0.5 truncate">Portfolio Risk Research Desk</div>
+            <div className="text-[11px] text-[#aab6af] leading-tight mt-0.5 truncate">Portfolio Risk Research Desk</div>
           </div>
         </div>
         <button
@@ -220,8 +220,8 @@ export function Sidebar({
       {/* Snapshot stamp */}
       {status && (
         <div className="px-5 py-2 border-b border-white/[0.06] flex items-center justify-between text-[11px]">
-          <span className="text-[#8fa3bf]">Verified snapshot</span>
-          <span className="num text-[#dbe5f2] font-medium">{status.dataThrough}</span>
+          <span className="text-[#9aa79f]">Verified snapshot</span>
+          <span className="num text-[#e3e9e5] font-medium">{status.dataThrough}</span>
         </div>
       )}
 
@@ -230,8 +230,8 @@ export function Sidebar({
         {/* Mode Switcher */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-medium text-[#a9bbd3]">Allocation input</span>
-            <span className="text-[10.5px] text-[#7f94b0] num">{tickers.length} selected</span>
+            <span className="text-[11px] font-medium text-[#b5c1ba]">Allocation input</span>
+            <span className="text-[10.5px] text-[#8c9991] num">{tickers.length} selected</span>
           </div>
           <div
             role="radiogroup"
@@ -245,8 +245,8 @@ export function Sidebar({
               onClick={() => onChangeMode("percent")}
               className={`rounded-[4px] py-1.5 text-[11.5px] font-medium transition cursor-pointer ${
                 mode === "percent"
-                  ? "bg-[#2468b8] text-white"
-                  : "text-[#b6c5d9] hover:text-white"
+                  ? "bg-[#1b6b52] text-white"
+                  : "text-[#bfcac3] hover:text-white"
               }`}
             >
               % Weight
@@ -258,8 +258,8 @@ export function Sidebar({
               onClick={() => onChangeMode("amount")}
               className={`rounded-[4px] py-1.5 text-[11.5px] font-medium transition cursor-pointer ${
                 mode === "amount"
-                  ? "bg-[#2468b8] text-white"
-                  : "text-[#b6c5d9] hover:text-white"
+                  ? "bg-[#1b6b52] text-white"
+                  : "text-[#bfcac3] hover:text-white"
               }`}
             >
               ₹ Amount
@@ -269,11 +269,11 @@ export function Sidebar({
 
         {/* Search & Add NSE symbol */}
         <div ref={searchRef}>
-          <label htmlFor="rl-symbol-search" className="block text-[11px] font-medium text-[#a9bbd3] mb-1.5">
+          <label htmlFor="rl-symbol-search" className="block text-[11px] font-medium text-[#b5c1ba] mb-1.5">
             Add NSE stock or ETF
           </label>
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-[#7f94b0] absolute left-2.5 top-2.5 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#8c9991] absolute left-2.5 top-2.5 pointer-events-none" />
             <input
               id="rl-symbol-search"
               type="text"
@@ -285,11 +285,11 @@ export function Sidebar({
                 setSearchOpen(true);
               }}
               placeholder="Search ticker or company..."
-              className="w-full rounded-[5px] bg-white/[0.07] border border-white/[0.12] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-[#7f94b0] focus:outline-none focus:border-[#4b8ee0] focus:bg-white/[0.1] transition"
+              className="w-full rounded-[5px] bg-white/[0.07] border border-white/[0.12] pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-[#8c9991] focus:outline-none focus:border-[#469e82] focus:bg-white/[0.1] transition"
             />
             {searchOpen && (
               <div className="absolute z-40 left-0 right-0 mt-1 rounded-[6px] bg-white text-[var(--text)] shadow-lg border border-[var(--border-strong)] max-h-60 overflow-y-auto">
-                <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#edf1f5] text-[10.5px] text-[var(--muted)] bg-[var(--surface-subtle)] sticky top-0">
+                <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#eceae3] text-[10.5px] text-[var(--muted)] bg-[var(--surface-subtle)] sticky top-0">
                   <span>{searching ? "Searching NSE symbols..." : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`}</span>
                   <button
                     type="button"
@@ -313,7 +313,7 @@ export function Sidebar({
                         setQuery("");
                         setSearchOpen(false);
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-[var(--accent-soft)] disabled:opacity-45 disabled:hover:bg-white border-b border-[#f1f4f8] last:border-none flex items-center justify-between gap-2 transition cursor-pointer"
+                      className="w-full text-left px-3 py-2 hover:bg-[var(--accent-soft)] disabled:opacity-45 disabled:hover:bg-white border-b border-[#f1efea] last:border-none flex items-center justify-between gap-2 transition cursor-pointer"
                     >
                       <div className="min-w-0">
                         <div className="num text-[11.5px] font-semibold text-[var(--navy)] truncate">{entry.symbol}</div>
@@ -346,13 +346,13 @@ export function Sidebar({
         {/* Table-like Holdings list */}
         <div className="flex flex-col">
           <div className="flex items-center justify-between pb-1.5 border-b border-white/[0.12]">
-            <span className="text-[11px] font-medium text-[#a9bbd3]">
+            <span className="text-[11px] font-medium text-[#b5c1ba]">
               {mode === "amount" ? "Security / Amount (₹)" : "Security / Weight (%)"}
             </span>
             <button
               type="button"
               onClick={() => setWorkspaceOpen(true)}
-              className="inline-flex items-center gap-1 text-[10.5px] text-[#9ec4f0] hover:text-white transition cursor-pointer"
+              className="inline-flex items-center gap-1 text-[10.5px] text-[#8ccab5] hover:text-white transition cursor-pointer"
               title="Open expanded holdings editor"
             >
               <Maximize2 className="w-3 h-3" />
@@ -366,7 +366,7 @@ export function Sidebar({
               value={holdingsFilter}
               onChange={(e) => setHoldingsFilter(e.target.value)}
               placeholder="Filter holdings..."
-              className="w-full mt-2 rounded-[4px] bg-white/[0.06] border border-white/[0.1] px-2.5 py-1 text-[11px] text-white placeholder:text-[#7f94b0] focus:outline-none focus:border-[#4b8ee0]"
+              className="w-full mt-2 rounded-[4px] bg-white/[0.06] border border-white/[0.1] px-2.5 py-1 text-[11px] text-white placeholder:text-[#8c9991] focus:outline-none focus:border-[#469e82]"
             />
           )}
 
@@ -386,14 +386,14 @@ export function Sidebar({
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="num text-[11.5px] font-medium text-white shrink-0">{symbol}</span>
                       {mode === "amount" && Number.isFinite(calcPct) && (
-                        <span className="num text-[10px] text-[#8fa3bf] shrink-0">{calcPct.toFixed(1)}%</span>
+                        <span className="num text-[10px] text-[#9aa79f] shrink-0">{calcPct.toFixed(1)}%</span>
                       )}
                     </div>
-                    <div className="text-[10.5px] text-[#8fa3bf] truncate">{label}</div>
+                    <div className="text-[10.5px] text-[#9aa79f] truncate">{label}</div>
                   </div>
                   <div className="relative flex items-center shrink-0">
                     {mode === "amount" && (
-                      <span className="absolute left-2 text-[10.5px] text-[#8fa3bf] pointer-events-none">₹</span>
+                      <span className="absolute left-2 text-[10.5px] text-[#9aa79f] pointer-events-none">₹</span>
                     )}
                     <input
                       type="number"
@@ -411,12 +411,12 @@ export function Sidebar({
                         if (mode === "amount") onChangeAmount(ticker, next);
                         else onChangeWeight(ticker, next);
                       }}
-                      className={`num rounded-[4px] bg-white/[0.08] border border-white/[0.12] py-1 text-right text-[11.5px] text-white focus:outline-none focus:border-[#4b8ee0] focus:bg-white/[0.12] transition ${
+                      className={`num rounded-[4px] bg-white/[0.08] border border-white/[0.12] py-1 text-right text-[11.5px] text-white focus:outline-none focus:border-[#469e82] focus:bg-white/[0.12] transition ${
                         mode === "amount" ? "w-[86px] pl-4.5 pr-2" : "w-[64px] pl-2 pr-5"
                       }`}
                     />
                     {mode === "percent" && (
-                      <span className="absolute right-2 text-[10.5px] text-[#8fa3bf] pointer-events-none">%</span>
+                      <span className="absolute right-2 text-[10.5px] text-[#9aa79f] pointer-events-none">%</span>
                     )}
                   </div>
                   <button
@@ -425,7 +425,7 @@ export function Sidebar({
                     onClick={() => onRemoveTicker(ticker)}
                     aria-label={`Remove ${label}`}
                     title={`Remove ${label}`}
-                    className="text-[#7287a3] hover:text-white disabled:opacity-20 p-0.5 rounded transition cursor-pointer"
+                    className="text-[#7c8a82] hover:text-white disabled:opacity-20 p-0.5 rounded transition cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -433,7 +433,7 @@ export function Sidebar({
               );
             })}
             {filteredTickers.length === 0 && (
-              <div className="text-[11px] text-[#8fa3bf] py-3">
+              <div className="text-[11px] text-[#9aa79f] py-3">
                 {holdingsFilter.trim() ? "No holdings match filter." : "No securities added yet."}
               </div>
             )}
@@ -441,11 +441,11 @@ export function Sidebar({
 
           {/* Allocation total summary bar */}
           <div className="mt-1 pt-2 border-t border-white/[0.14] flex items-center justify-between text-[11.5px]">
-            <span className="text-[#a9bbd3] font-medium">
+            <span className="text-[#b5c1ba] font-medium">
               {mode === "amount" ? "Total invested" : "Total weight"}
             </span>
-            <span className={`num font-semibold flex items-center gap-1.5 ${isValid ? "text-[#74d4b9]" : "text-[#f2c57c]"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${isValid ? "bg-[#34b493]" : "bg-[#e3a749]"}`} />
+            <span className={`num font-semibold flex items-center gap-1.5 ${isValid ? "text-[#7fd1b5]" : "text-[#f2c57c]"}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${isValid ? "bg-[#47b08e]" : "bg-[#dca241]"}`} />
               {mode === "amount"
                 ? Number.isFinite(totalInr) && totalInr >= 0
                   ? fmtInr(totalInr)
@@ -465,7 +465,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onEqualWeights}
-            className="flex items-center justify-center gap-1.5 rounded-[5px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] px-2.5 py-1.5 text-[11px] font-medium text-[#dbe5f2] transition cursor-pointer"
+            className="flex items-center justify-center gap-1.5 rounded-[5px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] px-2.5 py-1.5 text-[11px] font-medium text-[#e3e9e5] transition cursor-pointer"
           >
             <Scale className="w-3.5 h-3.5" />
             Equal split
@@ -473,7 +473,7 @@ export function Sidebar({
           <button
             type="button"
             onClick={onResetDefault}
-            className="flex items-center justify-center gap-1.5 rounded-[5px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] px-2.5 py-1.5 text-[11px] font-medium text-[#dbe5f2] transition cursor-pointer"
+            className="flex items-center justify-center gap-1.5 rounded-[5px] bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] px-2.5 py-1.5 text-[11px] font-medium text-[#e3e9e5] transition cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Original 5
@@ -486,7 +486,7 @@ export function Sidebar({
             type="button"
             aria-expanded={advancedOpen}
             onClick={() => setAdvancedOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between text-[11px] font-medium text-[#a9bbd3] hover:text-white transition cursor-pointer"
+            className="w-full flex items-center justify-between text-[11px] font-medium text-[#b5c1ba] hover:text-white transition cursor-pointer"
           >
             <span className="inline-flex items-center gap-1.5">
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -498,9 +498,9 @@ export function Sidebar({
             <div className="mt-3 space-y-3 panel-enter">
               {mode === "percent" && (
                 <div>
-                  <label htmlFor="rl-pv-input" className="flex items-center justify-between text-[11px] text-[#a9bbd3] mb-1">
+                  <label htmlFor="rl-pv-input" className="flex items-center justify-between text-[11px] text-[#b5c1ba] mb-1">
                     <span>Portfolio value (₹)</span>
-                    <span className="num text-[10.5px] text-[#8fa3bf]">
+                    <span className="num text-[10.5px] text-[#9aa79f]">
                       {Number.isFinite(draftPortfolioValue) && draftPortfolioValue > 0 ? fmtInr(draftPortfolioValue) : "—"}
                     </span>
                   </label>
@@ -511,14 +511,14 @@ export function Sidebar({
                     step={1000}
                     value={Number.isFinite(draftPortfolioValue) ? draftPortfolioValue : ""}
                     onChange={(e) => onChangePortfolioValue(e.target.value === "" ? NaN : Number(e.target.value))}
-                    className="num w-full rounded-[4px] bg-white/[0.08] border border-white/[0.12] px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#4b8ee0]"
+                    className="num w-full rounded-[4px] bg-white/[0.08] border border-white/[0.12] px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#469e82]"
                   />
                 </div>
               )}
               <div>
-                <label htmlFor="rl-rf-input" className="flex items-center justify-between text-[11px] text-[#a9bbd3] mb-1">
+                <label htmlFor="rl-rf-input" className="flex items-center justify-between text-[11px] text-[#b5c1ba] mb-1">
                   <span>Risk-free rate (% p.a.)</span>
-                  <span className="text-[10px] text-[#8fa3bf]">Sharpe / Sortino</span>
+                  <span className="text-[10px] text-[#9aa79f]">Sharpe / Sortino</span>
                 </label>
                 <input
                   id="rl-rf-input"
@@ -528,7 +528,7 @@ export function Sidebar({
                   step={0.25}
                   value={riskFreePct}
                   onChange={(e) => onChangeRf(Number(e.target.value))}
-                  className="num w-full rounded-[4px] bg-white/[0.08] border border-white/[0.12] px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#4b8ee0]"
+                  className="num w-full rounded-[4px] bg-white/[0.08] border border-white/[0.12] px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#469e82]"
                 />
               </div>
             </div>
@@ -537,7 +537,7 @@ export function Sidebar({
 
         {/* Status / Validation Alerts (always visible!) */}
         {hasPendingChanges && !draftValidationError && (
-          <div className="rounded-[5px] bg-[#b7791f]/20 border border-[#d69e2e]/40 px-3 py-2 text-[11px] text-[#fae3b4] leading-snug">
+          <div className="rounded-[5px] bg-[#a9701a]/20 border border-[#c9922c]/40 px-3 py-2 text-[11px] text-[#f8e6bd] leading-snug">
             Unapplied changes. Results reflect the previous portfolio until applied.
           </div>
         )}
@@ -545,7 +545,7 @@ export function Sidebar({
         {draftValidationError && (
           <div
             role="alert"
-            className="rounded-[5px] bg-[#b7791f]/22 border border-[#e3a749]/45 px-3 py-2 text-[11px] text-[#fce7c0] leading-snug"
+            className="rounded-[5px] bg-[#a9701a]/22 border border-[#dca241]/45 px-3 py-2 text-[11px] text-[#fae9c5] leading-snug"
           >
             {draftValidationError}
           </div>
@@ -554,7 +554,7 @@ export function Sidebar({
         {error && (
           <div
             role="alert"
-            className="rounded-[5px] bg-[#b83b42]/25 border border-[#e27c82]/45 px-3 py-2 text-[11px] text-[#fcd9db] leading-snug"
+            className="rounded-[5px] bg-[#b54045]/25 border border-[#de7d82]/45 px-3 py-2 text-[11px] text-[#fadddf] leading-snug"
           >
             {error}
           </div>
@@ -569,14 +569,14 @@ export function Sidebar({
           }}
           disabled={!canApply}
           title={draftValidationError ?? (loading ? "Calculating portfolio..." : "Apply and analyse portfolio")}
-          className="w-full flex items-center justify-center gap-2 rounded-[5px] bg-[#2468b8] hover:bg-[#2c75ca] disabled:bg-[#2a3b55] disabled:text-[#8ea0b8] disabled:cursor-not-allowed px-3 py-2.5 text-xs font-semibold text-white transition cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 rounded-[5px] bg-[#1b6b52] hover:bg-[#238063] disabled:bg-[#333d37] disabled:text-[#94a199] disabled:cursor-not-allowed px-3 py-2.5 text-xs font-semibold text-white transition cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
           {loading ? "Calculating..." : hasPendingChanges ? "Apply Portfolio" : "Analyse Portfolio"}
         </button>
 
         {/* Quiet disclosure */}
-        <div className="mt-auto pt-3 border-t border-white/[0.08] text-[10.5px] text-[#8fa3bf] leading-relaxed">
+        <div className="mt-auto pt-3 border-t border-white/[0.08] text-[10.5px] text-[#9aa79f] leading-relaxed">
           Capital-allocation model (daily rebalanced). Verified against NSE bhavcopy archives. 1–{maxAssets} NSE assets per run. Not investment advice.
         </div>
       </div>
@@ -588,7 +588,7 @@ export function Sidebar({
       {/* Desktop persistent sidebar */}
       <aside
         aria-label="Portfolio builder"
-        className="hidden lg:flex lg:flex-col lg:w-[296px] lg:shrink-0 bg-[#101d33] text-white lg:h-screen lg:sticky lg:top-0 border-r border-[#1b2e4d]"
+        className="hidden lg:flex lg:flex-col lg:w-[296px] lg:shrink-0 bg-[#1e2421] text-white lg:h-screen lg:sticky lg:top-0 border-r border-[#2c3530]"
       >
         {builderContent}
       </aside>
@@ -597,13 +597,13 @@ export function Sidebar({
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-[#101d33]/60 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-[#1e2421]/60 backdrop-blur-[1px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
           <aside
             aria-label="Portfolio builder drawer"
-            className="relative z-10 w-[min(320px,90vw)] max-w-full bg-[#101d33] text-white h-full shadow-2xl border-r border-[#1b2e4d]"
+            className="relative z-10 w-[min(320px,90vw)] max-w-full bg-[#1e2421] text-white h-full shadow-2xl border-r border-[#2c3530]"
           >
             {builderContent}
           </aside>
@@ -614,7 +614,7 @@ export function Sidebar({
       {workspaceOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[#101d33]/60 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-[#1e2421]/60 backdrop-blur-[1px]"
             onClick={() => setWorkspaceOpen(false)}
             aria-hidden="true"
           />
@@ -767,7 +767,7 @@ export function Sidebar({
                     onApply();
                     onCloseMobile();
                   }}
-                  className="rounded-[5px] bg-[#2468b8] hover:bg-[#1d579d] disabled:opacity-50 px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                  className="rounded-[5px] bg-[#1b6b52] hover:bg-[#155742] disabled:opacity-50 px-4 py-1.5 text-xs font-semibold text-white cursor-pointer"
                 >
                   Apply Portfolio
                 </button>
