@@ -1,32 +1,45 @@
 # RiskLens — Interactive Portfolio Risk Analytics & Stress Testing
 
-RiskLens is a Python portfolio market-risk platform for **NSE-listed stocks and ETFs**. It pulls **real historical market prices** through the latest completed trading session, verifies and repairs gaps/errors against **official NSE daily bhavcopy archives**, estimates **Value at Risk (VaR)** and **Expected Shortfall (ES)** across **four quantitative models**, validates them with regulatory and statistical backtests, runs historical and hypothetical stress tests, and presents everything in an interactive **Streamlit + Plotly** dashboard.
+RiskLens is a full-stack quantitative market-risk platform for **NSE-listed stocks and ETFs**. It combines **real historical market prices** verified against **official NSE daily bhavcopy archives**, **four zero-look-ahead VaR & Expected Shortfall models**, regulatory and statistical backtests, historical crises, hypothetical and custom stress scenarios, **Portfolio A vs. B comparisons**, and downloadable **branded PDF, interactive HTML, CSV, and 14-CSV ZIP reports**.
 
-![RiskLens dashboard](docs/images/dashboard.png)
+On branch **`feat/v2-vercel`**, RiskLens runs as a **Next.js 15 + FastAPI + Neon Postgres** web platform deployed on Vercel (`bom1`, Mumbai), while preserving the original **v1 Streamlit + CLI** quantitative engine (`main` branch and `app.py`) unchanged.
 
-> Educational portfolio project. It is **not** investment advice, and risk estimates are **not** guaranteed bounds on future losses.
+![RiskLens v2 Overview Dashboard](docs/images/v2_overview.png)
 
-## What Makes RiskLens Different
+> Educational portfolio project. It is **not** investment advice, does **not** use real-time market feeds, and risk estimates are **not** guaranteed bounds on future losses.
 
-- **Real, verified market data (no synthetic fill):** Combines Yahoo Finance adjusted closes (for splits/dividends) with **official NSE bhavcopy verification** (`nsearchives.nseindia.com`). Any issue that cannot be confirmed blocks the calculation instead of silently guessing.
-  - Caught a real **100× double-split error** on `GOLDBEES.NS` (Dec 2019), a false NSE holiday row (`15 Jan 2026`), missing weekend/normal sessions, and **two live missing `GOLDBEES.NS` closes on `18 Dec` & `21 Dec 2026`**.
-- **Dynamic updates + reproducible snapshot mode:** Defaults to the latest completed NSE session (`END_DATE = None`), with `--end 2026-11-30` to reproduce the original Stage 1b/4 case-study snapshot anytime and `--update-symbols` to refresh NSE's equity/ETF & symbol-change master lists.
-- **Four VaR & ES models (95% & 99%, 252d & 500d, strictly zero look-ahead):**
-  - **Historical Simulation** (`PERCENTILE.INC` linear interpolation + empirical tail average)
-  - **Parametric Normal** (equal-weighted volatility, Gaussian tails)
-  - **EWMA Normal** (`λ = 0.94`, zero mean, Gaussian tails)
-  - **Filtered Historical Simulation (`FHS`)** (causal EWMA volatility scaling + empirical standardized shocks — Hull & White, 1998)
-- **Rigorous model validation:** Kupiec POF LR test, **exact binomial coverage test**, Christoffersen independence & conditional coverage (textbook χ² + 5,000-draw simulated p-values), **Basel 250-day 99% Traffic Light** (with capital multiplier `3.00x`–`4.00x`), and **Acerbi–Szekely `Z1`/`Z2` Expected Shortfall backtest**.
-- **Portfolio & stress analytics:** Risk contributions (`w_i (C w)_i / σ_p`), Sharpe/Sortino/Calmar (editable INR `rf%`), **daily rebalancing vs. buy-and-hold** with one-way turnover & trading-cost slider (`0–50 bps`), 7 historical crises, hypothetical shocks (including `Hybrid` ETFs), and normal-vs-volatile correlation regimes.
-- **Strict safety & isolation:** Atomic file swaps (`outputs.py`) protect the last validated outputs on failure; SHA-256 data gates prevent stale/edited CSV reuse; custom-portfolio backtests never borrow the baseline portfolio's results.
-- **Exports:** Self-contained offline HTML reports, summary CSV, and a **14-CSV full analytics ZIP bundle** scoped strictly to the active portfolio.
+---
+
+## v2 Web Platform Highlights (`feat/v2-vercel`)
+
+- **Flexible Portfolio Builder (`1–150` holdings, dual input modes):**
+  - **`% Percentage` Mode** (weights summing to `100%` within rounding tolerance, editable total value) and **`₹ Amount-Wise` Mode** (enter rupee capital invested per security; weights and total investment update automatically).
+  - Supports **single-stock portfolios** through large multi-asset portfolios (capped at **`150` holdings** per request as a serverless memory/timeout guard — not claimed as mathematically unlimited).
+  - Searchable **`3,036` NSE symbol master**, duplicate blocking, pending-edit amber banners, disabled `Analyse Portfolio` button when invalid, and automatic retention of the last valid portfolio on error.
+  - **Capital-allocation disclosure:** Amount mode represents *capital allocation weights* rebalanced daily, not verified share lots or realised personal returns.
+- **Verified Market Data & Auditable Extreme-Move Registry:**
+  - Core snapshot **`v_20261224_0d7a539e`** (`01 Jan 2018 – 24 Dec 2026`, `2,226` trading days, `62` logged cleaning entries) stored in **Neon Postgres** alongside **`54` pre-seeded custom assets** (**`59` total instant-load NSE assets**).
+  - Distinguishes **verified genuine market crises**, **confirmed corporate-action discrepancies**, and **unreviewed large moves**. Three `BANDHANBNK` tail moves (`01 Oct 2018` `−20.00%`, `23 Mar 2020` `−25.02%`, `26 Mar 2020` `+39.32%`) are independently verified against official NSE bhavcopies and retained in `reference/verified_extreme_moves.csv` + Neon `verified_extreme_moves` rather than silently capped or blocked.
+  - Unverified moves (e.g., unreviewed COVID-19 crashes) and Yahoo/NSE corporate-action disagreements remain **blocked** instead of fabricating or guessing prices.
+- **Decision Tools & Analytics (`7` Interactive Tabs):**
+  - **Overview:** 8 KPI cards (Total Investment, Ann. Return, Ann. Volatility, Max Drawdown, 99%/95% VaR & ES in `%` and `₹`, Largest Risk Driver, HHI Concentration Risk), Top-10 + `Others` allocation donut, and Growth of ₹100.
+  - **Performance:** **`NIFTYBEES.NS` dividend-adjusted ETF proxy** benchmark (*beta, tracking error, excess return, information ratio* — explicitly **not** labelled official Nifty 50 TRI), asset-class breakdown, rule-based risk takeaways, correlation matrix, risk contributions, and **daily rebalancing vs. buy-and-hold** with `0–50 bps` one-way trading-cost slider.
+  - **VaR & ES:** **Historical Simulation**, **Parametric Normal**, **EWMA Normal** (`λ = 0.94`), and **Filtered Historical Simulation (`FHS`)** at `95%` & `99%` confidence and `252d` / `500d` windows (strictly zero look-ahead).
+  - **Stress Tests:** 7 historical crises (including single-stock safe display), hypothetical multi-asset shocks, volatility-regime correlation breakdown, and a **Custom Stress Shock Builder** (`Equity / Gold / Cash-Liquid / Custom`) with CSV export.
+  - **Compare A vs B:** Side-by-side comparison on identical dates, value, and risk-free rate with quick presets (*Equal weight*, *Original 5*, *Add 20% Gold ETF*, *Trim top -10 pp*), deltas, overlaid growth curves, and CSV export.
+  - **Backtesting:** Kupiec POF LR, **exact binomial coverage**, Christoffersen independence & conditional coverage, **Basel 250-day 99% Traffic Light** (`3.00x–4.00x`), and **Acerbi–Szekely `Z1`/`Z2` Expected Shortfall tests** — custom portfolios **never** reuse the baseline 5-asset backtest.
+  - **Method & Reports:** Audit tables (data snapshot, verified extreme moves, cleaning log), disclosures, and downloads for **Branded PDF Risk Report** (`fpdf2`, pure Python), **Interactive HTML Report** (chunked stream `>4.5 MB`), **Summary CSV**, and **14-CSV Full Analytics ZIP Bundle**.
+
+![RiskLens v2 Stress Tests in Amount-Wise Mode](docs/images/v2_stress.png)
+
+---
 
 ## Key Verified Findings (`01 Jan 2018 – 24 Dec 2026`)
 
-Equal-weight demonstration portfolio (`20%` each: HDFC Bank, TCS, Reliance Industries, Sun Pharma, Nippon India Gold ETF; `2,226` clean trading days, `2,225` daily returns):
+Equal-weight demonstration portfolio (`20%` each: HDFC Bank, TCS, Reliance Industries, Sun Pharma, Nippon India Gold ETF; `₹10,00,000`; `2,226` clean trading days, `2,225` daily returns):
 
-- **Performance & diversification:** Total return **251.1%** (**15.3%** annualised), volatility **14.2%**, max drawdown **−28.0%** (`17 Jan` → `23 Mar 2020`), Sharpe **0.63** / Sortino **0.90** / Calmar **0.55** at `rf = 6.50%` (Sharpe **1.07** at `rf = 0%`). Reliance contributes **27.9%** of portfolio risk with 20% of capital; Gold ETF contributes **5.8%**.
-- **Rebalancing vs. buy-and-hold:** Daily rebalancing earned **251.1%** (`112%` one-way annual turnover; **247.6%** at 10 bps cost) vs. **206.8%** buy-and-hold.
+- **Performance & diversification:** Total return **251.1%** (**15.3%** annualised), volatility **14.2%**, max drawdown **−28.0%** (`17 Jan` → `23 Mar 2020`), Sharpe **0.63** / Sortino **0.90** / Calmar **0.55** at `rf = 6.50%`. Reliance contributes **27.9%** of portfolio risk with 20% of capital; Gold ETF contributes **5.8%**.
+- **Rebalancing vs. buy-and-hold:** Daily rebalancing earned **251.1%** (`112.1%` one-way annual turnover; **247.6%** at 10 bps cost) vs. **206.8%** buy-and-hold.
 - **99% VaR & ES backtest (`1,725` forecasts, `15 Jan 2020 – 24 Dec 2026`, `17.2` expected):**
 
 | Model (252d / 500d) | Exceptions | Kupiec `p` | Exact Binom `p` | Basel 250d | Mean `L/ES` | `Z1` | `Z2` (ref `-0.43`) |
@@ -41,59 +54,113 @@ Equal-weight demonstration portfolio (`20%` each: HDFC Bank, TCS, Reliance Indus
 
 - **Stress & regimes:** Worst historical episode was **COVID-19 crash 2020 (−27.2%, −INR 2,72,214)**; average pairwise correlation jumped from **0.12** on normal days to **0.36** on volatile days (volatility **2.8×** higher). Full-period excess kurtosis is **13.70** (normal: `0`).
 
+---
+
 ## Architecture
+
+### v2 Deployment (`vercel.json`, region `bom1` Mumbai)
+
+```text
+Browser ──► Next.js 15 App Router (apps/web, React 19, TypeScript, Tailwind v4, Recharts)
+               │  /api/v1/* rewrite (private binding)
+               ▼
+            FastAPI Stateless Service (backend/main.py, Python 3.12, fpdf2, yfinance)
+               │  reuses pure quantitative engine (risklens/*) — zero formula duplication
+               ▼
+            Neon Postgres (risklens-db, sin1 Singapore)
+               └─ clean_prices, symbols (3,036), symbol_changes (577), verified_closes,
+                  verified_extreme_moves, custom_asset_cache (54), baseline_backtest, computed_cache
+```
+
+### API Endpoints (`backend/main.py`)
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/health` | Service health check |
+| `GET` | `/api/v1/data/status` | Active snapshot version, dates, bounds (`1–150`), defaults |
+| `GET` | `/api/v1/data/cleaning-log` | Stage 1b/auto data-repair audit log |
+| `GET` | `/api/v1/data/verified-extreme-moves` | Audited tail-event registry (`BANDHANBNK`, etc.) |
+| `GET` | `/api/v1/symbols` | Search `3,036` NSE equities & ETFs by ticker/name |
+| `POST` | `/api/v1/portfolio/analyse` | Full `%` or `₹` portfolio analytics, VaR/ES, crises, benchmark |
+| `POST` | `/api/v1/portfolio/compare` | Side-by-side Portfolio A vs. Portfolio B comparison |
+| `POST` | `/api/v1/portfolio/compare/export` | CSV download for A vs. B comparison |
+| `POST` | `/api/v1/stress/custom` | Custom hypothetical shock builder (`%` & `₹`) |
+| `POST` | `/api/v1/portfolio/backtest` | Isolated backtest (baseline served only for original 5-asset portfolio) |
+| `POST` | `/api/v1/portfolio/export` | `pdf` (`fpdf2`), `html` (streamed), `csv`, or `zip` (14 CSVs) |
+
+### Repository Map
 
 | Path | Responsibility |
 | --- | --- |
-| `app.py` | Streamlit dashboard UI only (zero financial formulas) |
+| `apps/web/` | Next.js 15 frontend (`Sidebar`, `OverviewTab`, `PerformanceTab`, `VarEsTab`, `StressTab`, `CompareTab`, `BacktestTab`, `MethodTab`, `RiskLensApp`) |
+| `backend/` | FastAPI app (`main.py`), Neon Postgres access (`db.py`, `schema.sql`), idempotent seeder (`seed_db.py`), serializers (`serializers.py`) |
+| `risklens/` | Pure quantitative Python engine — data validation/cleaning, `analytics.py`, `risk_models.py`, `backtesting.py`, `stress.py`, `decision_tools.py`, `pdf_report.py`, `dashboard.py`, `outputs.py`, HTML/ZIP report generators |
+| `app.py` | Preserved v1 Streamlit dashboard UI (zero financial formulas) |
 | `run_stage1.py` – `run_stage4.py` | CLI pipeline scripts (data, analytics, VaR/ES, backtesting & stress) |
-| `risklens/data_provider.py` | Pluggable real market-data provider boundary (`RISKLENS_DATA_PROVIDER`) & dynamic date helpers |
-| `risklens/data_loader.py`, `nse_data.py`, `custom_data.py` | Caching, SHA-256 tamper checks, NSE bhavcopy/symbol-list sync, custom-asset verification |
-| `risklens/validation.py`, `cleaning.py`, `clean_data.py` | Issue flagging, NSE-backed repair, auto-verification, Stage 1→4 data gate |
-| `risklens/analytics.py` | Returns, covariance, correlation, max drawdown, risk contributions, Sharpe/Sortino/Calmar, rebalancing vs. buy-and-hold |
-| `risklens/risk_models.py` | Historical, Normal, EWMA, and causal **FHS** VaR/ES + bootstrap uncertainty |
-| `risklens/backtesting.py`, `stress.py` | Kupiec, exact binomial, Christoffersen, **Basel traffic light**, **Acerbi–Szekely Z1/Z2**, crises, shocks, regimes |
-| `risklens/dashboard.py`, `dashboard_report.py`, `*_report.py`, `*_charts.py` | Orchestration, Plotly charts, offline HTML reports, CSV & 14-CSV ZIP export |
-| `risklens/outputs.py` | Atomic all-or-nothing file replacement and rollback |
-| `reference/` | Audited Stage 1b NSE closes, symbol list (`3,036`), symbol changes (`577`, 0 self-loops) |
-| `tests/` | Automated offline test suite (`299` tests, hand-checked math & failure injection) |
-| `docs/` | Stage methodologies, data investigation, [case study](docs/case_study.md), [interview Q&A](docs/interview_qa.md), [CV bullets](docs/cv_bullets.md) |
-| `data/`, `outputs/` | Generated locally on run (gitignored) |
+| `reference/` | Audited Stage 1b NSE closes, symbol list (`3,036`), symbol changes (`577`), `verified_extreme_moves.csv` |
+| `tests/` | Offline automated test suite (`322` tests across Stage 1–5, Amount-Wise `1..150`, verified extreme moves, A vs. B, custom stress, and PDF export) |
+| `docs/` | Methodologies, [data investigation](docs/data_investigation.md), [case study](docs/case_study.md), [interview Q&A](docs/interview_qa.md), [CV bullets](docs/cv_bullets.md), [safe saving](docs/safe_saving.md), and screenshots |
+| `.github/workflows/tests.yml` | CI running Python `pytest` (`main`, `master`, `feat/v2-vercel`, PRs) + Node 22 `tsc --noEmit` & `next build` |
 
-## Installation & Quick Start
+---
 
-Requires **Python 3.11+**.
+## Local Development & Quick Start
+
+### 1. Python Backend & v1 Streamlit / CLI (`Python 3.11+`)
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1            # macOS/Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
 
+# v1 CLI pipeline & Streamlit dashboard
 python run_stage1.py --update-symbols # optional: refresh NSE symbol & change lists
 python run_stage1.py                  # download & NSE-verify real data through latest session
 python run_stage4.py                  # generate baseline backtest & stress outputs
-python -m streamlit run app.py        # open http://localhost:8501
+python -m streamlit run app.py        # http://localhost:8501
 ```
 
-Additional CLI options:
-- `python run_stage1.py --refresh` — force fresh provider download (previous raw file backed up).
-- `python run_stage1.py --end 2026-11-30` — reproduce the original Stage 1b/4 snapshot.
-- `python run_stage2.py` / `python run_stage3.py` — generate standalone Stage 2 / Stage 3 reports.
+### 2. v2 Full-Stack (`FastAPI + Next.js 15 + Neon Postgres`)
 
-## Testing
+Requires `DATABASE_URL` / `DATABASE_URL_UNPOOLED` in `.env.local` (never committed):
+
+```powershell
+# Backend (port 8000)
+python -m pip install -r backend/requirements.txt
+python -m backend.seed_db
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+
+# Frontend (port 3000, separate terminal)
+cd apps/web
+npm ci
+npm run dev
+```
+
+### 3. Automated Testing
 
 ```powershell
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
+
+cd apps/web
+npx tsc --noEmit
+npm run build
 ```
 
-All tests run offline using hand-calculated fixtures, published statistical tables (Kupiec 1995), synthetic test markets, and simulated failure injection (locked files, network drops, edited CSVs, Ctrl+C).
+All tests run offline using hand-calculated fixtures, published statistical tables (Kupiec 1995), mock DB/API fixtures, and simulated failure injection (no network calls or fabricated data inside production code).
+
+---
 
 ## Data Sources, Licensing & Limitations
 
-- **Personal/educational use:** Historical adjusted closes come from Yahoo Finance via `yfinance` and are **not committed to this repository**. Official daily bhavcopies and symbol lists come from NSE's public archive. Do **not** deploy a public multi-user scraping service on Yahoo Finance — plug a licensed API adapter into `risklens/data_provider.py` (`RISKLENS_DATA_PROVIDER`) before public hosting.
-- **Known limitations:** Selection/survivorship bias on chosen portfolios; thin 99% Historical tails (`252d` ≈ `2–3` days); custom assets get targeted NSE checks rather than every-date audits (demergers `< 20%` are undetected); Reliance's `20 Jul 2023` Jio Financial demerger adjustment is ~1.5 pp off on Yahoo; liquidity, price limits, and intraday losses are not modelled; Acerbi–Szekely `Ref 5%` uses a Gaussian benchmark rather than an exact distribution-free p-value.
-
-Further reading: [Data Investigation](docs/data_investigation.md) · [Case Study](docs/case_study.md) · [Interview Q&A](docs/interview_qa.md) · [CV Bullets](docs/cv_bullets.md) · [Safe Saving](docs/safe_saving.md)
+- **Access & licensing:** Historical adjusted closes originate from Yahoo Finance via `yfinance` and are **not committed to this repository**. Official daily bhavcopies and symbol lists come from NSE's public archive. **Vercel Authentication stays ON** on the hosted deployment until an authorized market-data API is wired into `risklens/data_provider.py` (`RISKLENS_DATA_PROVIDER`).
+- **Known limitations:**
+  - Not real-time data; analysis reflects the active snapshot (`v_20261224_0d7a539e`, through `24 Dec 2026`).
+  - `NIFTYBEES.NS` is used as a dividend-adjusted **ETF proxy**, not official Nifty 50 TRI.
+  - `nse_symbols.csv` has no authoritative sector column yet (sector attribution is intentionally omitted rather than guessed).
+  - Selection/survivorship bias on user-chosen portfolios; thin 99% Historical tails (`252d` ≈ `2–3` days); custom assets get targeted NSE checks rather than every-date audits (demergers `< 20%` are undetected); Reliance's `20 Jul 2023` Jio Financial demerger adjustment is ~1.5 pp off on Yahoo.
+  - Unverified large moves (e.g., `AXISBANK`, `BAJFINANCE`, `BAJAJFINSV`, `INDUSINDBK`, `ADANIPORTS`) and Yahoo/NSE disagreements (`TRENT`, `ADANIENT`) are deliberately blocked until audited.
+  - Liquidity, price limits, intraday losses, and exact share-lot corporate actions are not modelled; Acerbi–Szekely `Ref 5%` uses a Gaussian benchmark rather than an exact distribution-free p-value.
+- **v1 Streamlit screenshot:** preserved at [`docs/images/dashboard.png`](docs/images/dashboard.png).
 
 **Built by Japneet Singh Bhalla** · MIT License
