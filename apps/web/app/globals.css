@@ -2,7 +2,7 @@
 
 @theme inline {
   --font-sans: var(--font-sans), "Figtree", system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: var(--font-sans), "Figtree", system-ui, -apple-system, sans-serif;
 }
 
 :root {
@@ -51,8 +51,9 @@ body {
 }
 
 .num {
-  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  font-family: var(--font-sans), "Figtree", system-ui, -apple-system, sans-serif;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 /* Remove browser-default number input spinners globally */
