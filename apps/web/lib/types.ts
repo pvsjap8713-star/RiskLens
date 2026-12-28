@@ -418,4 +418,46 @@ export interface CleaningLogEntry {
   source: string | null;
 }
 
-export type TabId = "overview" | "performance" | "var-es" | "stress" | "compare" | "backtest" | "method";
+export interface FrontierPoint {
+  label?: string;
+  expectedReturn: number;
+  volatility: number;
+  sharpe: number | null;
+  hhi: number;
+  effectiveN: number | null;
+  largestHolding: string;
+  largestWeight: number;
+  weights: Record<string, number>;
+}
+
+export interface FrontierAssetPoint {
+  ticker: string;
+  symbol: string;
+  name: string;
+  expectedReturn: number;
+  volatility: number;
+  sharpe: number | null;
+  activeWeight: number;
+}
+
+export interface FrontierPayload {
+  startDate: string;
+  endDate: string;
+  tradingDays: number;
+  holdingCount: number;
+  riskFreeRate: number;
+  maxWeight: number;
+  daysPerYear: number;
+  returnConvention: string;
+  disclaimer: string;
+  maxSharpeNote: string | null;
+  active: FrontierPoint;
+  minVariance: FrontierPoint;
+  maxSharpe: FrontierPoint | null;
+  frontier: FrontierPoint[];
+  capitalAllocationLine: { volatility: number; expectedReturn: number }[];
+  assets: FrontierAssetPoint[];
+  randomCloud: { expectedReturn: number; volatility: number; sharpe: number }[];
+}
+
+export type TabId = "overview" | "performance" | "var-es" | "frontier" | "stress" | "compare" | "backtest" | "method";

@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  Compass,
   GitCompare,
   Info,
   LayoutDashboard,
@@ -19,6 +20,7 @@ import { Sidebar } from "./Sidebar";
 import { OverviewTab } from "./OverviewTab";
 import { PerformanceTab } from "./PerformanceTab";
 import { VarEsTab } from "./VarEsTab";
+import { FrontierTab } from "./FrontierTab";
 import { StressTab } from "./StressTab";
 import { CompareTab } from "./CompareTab";
 import { BacktestTab } from "./BacktestTab";
@@ -29,8 +31,9 @@ const TABS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "performance", label: "Performance", icon: TrendingUp },
   { id: "var-es", label: "VaR & ES", icon: ShieldAlert },
+  { id: "frontier", label: "Frontier", icon: Compass },
   { id: "stress", label: "Stress Tests", icon: Activity },
-  { id: "compare", label: "Compare A vs B", icon: GitCompare },
+  { id: "compare", label: "Compare", icon: GitCompare },
   { id: "backtest", label: "Backtesting", icon: CheckCircle2 },
   { id: "method", label: "Method & Reports", icon: BookOpen },
 ];
@@ -307,6 +310,18 @@ export function RiskLensApp() {
     pushToast("info", "Restored Original 5-asset portfolio in draft.");
   }
 
+  function handleLoadDraftWeights(weightsPct: Record<string, number>, label: string) {
+    setMode("percent");
+    setDraftWeights({ ...weightsPct });
+    const nextAmounts: Record<string, number> = {};
+    for (const [t, pct] of Object.entries(weightsPct)) {
+      nextAmounts[t] = Math.round(((appliedPortfolioValue * pct) / 100) * 100) / 100;
+    }
+    setDraftAmounts(nextAmounts);
+    setSidebarError(null);
+    pushToast("info", `Loaded ${label} weights into draft. Click Apply Portfolio to run full risk analysis.`);
+  }
+
   async function handleApply() {
     setSidebarError(null);
     setLoading(true);
@@ -511,7 +526,7 @@ export function RiskLensApp() {
                     tabIndex={active ? 0 : -1}
                     onClick={() => setActiveTab(tab.id)}
                     onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className={`relative inline-flex items-center gap-1.5 px-3 py-2.5 text-[12.5px] whitespace-nowrap transition cursor-pointer border-b-2 ${
+                    className={`relative inline-flex items-center gap-1.5 px-2.5 py-2.5 text-[12px] whitespace-nowrap transition cursor-pointer border-b-2 ${
                       active
                         ? "border-[var(--navy)] text-[var(--navy)] font-semibold"
                         : "border-transparent text-[var(--muted)] font-medium hover:text-[var(--text)] hover:border-[var(--border-strong)]"
@@ -604,6 +619,18 @@ export function RiskLensApp() {
                 <PerformanceTab data={portfolio} onRefetchWithCost={handleRefetchCost} costLoading={costLoading} />
               )}
               {activeTab === "var-es" && <VarEsTab data={portfolio} />}
+              {activeTab === "frontier" && (
+                <FrontierTab
+                  data={portfolio}
+                  appliedMode={appliedMode}
+                  appliedWeightsPct={appliedWeights}
+                  appliedAmountsInr={appliedAmounts}
+                  appliedPortfolioValue={appliedPortfolioValue}
+                  appliedRf={appliedRf}
+                  onLoadDraftWeights={handleLoadDraftWeights}
+                  onNotify={pushToast}
+                />
+              )}
               {activeTab === "stress" && (
                 <StressTab
                   data={portfolio}

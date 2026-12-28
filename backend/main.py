@@ -27,7 +27,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from backend import db
 from backend.serializers import serialize_backtest, serialize_portfolio
-from risklens import config, custom_data, dashboard, dashboard_report, decision_tools, pdf_report
+from risklens import config, custom_data, dashboard, dashboard_report, decision_tools, frontier, pdf_report
 from risklens.nse_data import NseUnavailable
 
 app = FastAPI(
@@ -368,6 +368,50 @@ class CustomStressRequest(BaseModel):
     scenarioName: str = Field(default="Custom stress scenario", max_length=80)
     classShocks: dict[str, float] = Field(default_factory=dict)
     tickerShocks: dict[str, float] = Field(default_factory=dict)
+
+
+class FrontierRequest(BaseModel):
+    portfolio: PortfolioRequest
+    maxWeight: float = Field(default=1.0, gt=0.0, le=1.0)
+
+
+@app.post("/api/v1/portfolio/frontier")
+def efficient_frontier_endpoint(req: FrontierRequest) -> dict[str, Any]:
+    weights, portfolio_value, _, _ = _resolve_portfolio_inputs(req.portfolio)
+    if len(weights) < 2:
+        raise HTTPException(
+            status_code=422,
+            detail="Efficient Frontier requires at least 2 NSE assets to model diversification.",
+        )
+    try:
+        version = db.get_active_version()
+        version_id = version["version_id"]
+        cache_key = _canonical_cache_key(
+            version_id,
+            "frontier_v1",
+            weights,
+            portfolio_value,
+            {"rf": round(req.portfolio.riskFreeRate, 6), "mw": round(req.maxWeight, 4)},
+        )
+        cached = db.get_cached_response(cache_key)
+        if cached is not None:
+            return cached
+
+        prices, _ = _prepare_prices_from_db(version, list(weights.keys()))
+        names = dashboard.display_names(list(weights.keys()))
+        payload = frontier.compute_efficient_frontier(
+            prices,
+            weights,
+            risk_free_rate=req.portfolio.riskFreeRate,
+            max_weight=req.maxWeight,
+            names=names,
+        )
+        db.save_cached_response(cache_key, version_id, "frontier_v1", payload)
+        return payload
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except db.DatabaseUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/portfolio/analyse")
